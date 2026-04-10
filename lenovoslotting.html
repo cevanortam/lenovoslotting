@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CEVA Logistics — Slotting Tool v7</title>
+<title>CEVA Logistics — Slotting Tool v8</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@400;500;600;700;900&family=Barlow+Condensed:wght@600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Share+Tech+Mono&family=Barlow+Condensed:wght@600;700;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0a0c0f;--sf:#111418;--sf2:#181c22;--bd:#252a33;--bd2:#2e3540;--tx:#e8ecf0;--tx2:#8a93a0;--tx3:#525c6a;--ac:#00d4ff;--adm:rgba(0,212,255,.12);--ok:#00e676;--wn:#ffab00;--dn:#ff5252;--pu:#a78bfa;--br:#d97706;--mono:'Share Tech Mono',monospace;--sans:'Barlow',sans-serif;--cond:'Barlow Condensed',sans-serif;}
+:root{--bg:#f0f2f5;--sf:#ffffff;--sf2:#f5f6f8;--sf3:#eaecf0;--bd:#dde1e8;--bd2:#c4cad6;--tx:#1a1f2e;--tx2:#4a5368;--tx3:#8a93a8;--ac:#2563eb;--ac2:#1d4ed8;--adm:rgba(37,99,235,.10);--ok:#16a34a;--wn:#d97706;--dn:#dc2626;--or:#ea580c;--pu:#7c3aed;--cy:#0891b2;--a-col:#dc2626;--b-col:#d97706;--c-col:#16a34a;--hvc:#7c3aed;--pb:#0891b2;--ah:#2563eb;--mono:'Share Tech Mono',monospace;--sans:'IBM Plex Sans',sans-serif;--cond:'Barlow Condensed',sans-serif;}
 *{box-sizing:border-box;margin:0;padding:0;}
-body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:15px;min-height:100vh;}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:14px;min-height:100vh;}
 body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.025) 2px,rgba(0,0,0,.025) 4px);pointer-events:none;z-index:9999;}
 
 /* VELOCITY BADGES */
@@ -292,12 +292,18 @@ header h1 span{color:var(--ac);}
 
 
 }
+
+/* BULK FLOOR ZONE */
+.bc-bulk{background:rgba(99,102,241,.18);border-color:rgba(99,102,241,.45);}
+.aisle-unit.bulk-zone{opacity:1;}
+.bulk-zone-label{font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.1em;color:rgba(99,102,241,.8);text-align:center;margin-bottom:3px;}
+.bulk-spacer-label{color:rgba(99,102,241,.6);}
 </style>
 </head>
 <body>
 <header>
   <img src="data:image/png;base64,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" alt="CEVA Logistics" style="height:34px;width:auto;flex-shrink:0;margin-right:4px">
-  <h1>Slotting <span>Tool</span> <span style="font-size:13px;color:var(--tx3);font-weight:400">v7</span></h1>
+  <h1>Slotting <span>Tool</span> <span style="font-size:13px;color:var(--tx3);font-weight:400">v8</span></h1>
   <div class="htabs">
     <button class="htab active" onclick="switchTab('lookup')">SKU / BIN LOOKUP</button>
     <button class="htab" onclick="switchTab('map')">HEAT MAP</button>
@@ -361,7 +367,7 @@ header h1 span{color:var(--ac);}
 <div id="mapPanel" class="tpanel">
   <div class="maphdr">
     <h2>WAREHOUSE HEAT MAP</h2>
-    <p>Two rack faces per aisle &middot; Odd stacks left &middot; Even stacks right &middot; Click = popover &middot; Double-click = full detail</p>
+    <p>Highbay aisles 01&ndash;34 &middot; S04 small bin 07&ndash;08 &middot; Bulk floor 50&ndash;61 (TCO) &middot; Click = popover &middot; Double-click = detail</p>
   </div>
   <div class="mapctrl">
     <span class="maplbl">View:</span>
@@ -428,17 +434,20 @@ const BAY_SKU_MAP = {"02-01":"4C57B00070","02-02":"SM27A90289","02-03":"SH47C128
 
 const AISLE_BAYS = {"1":[2,4,6,8,10,12,14,16,18,20,22,24,26,28]};
 for(let a=2;a<=34;a++) AISLE_BAYS[String(a)]=[...Array(28)].map((_,i)=>i+1);
+for(let a=50;a<=61;a++) AISLE_BAYS[String(a)]=[...Array(21)].map((_,i)=>i+1);
 const AISLE_LEVELS = {};
 for(let a=1;a<=34;a++) AISLE_LEVELS[String(a)]=[7,8].includes(a)?['A','B','C','D','E','F','G']:['A','B','C','D','E'];
+for(let a=50;a<=61;a++) AISLE_LEVELS[String(a)]=['A']; // bulk floor - level A only
 const AISLE_POS = {7:[1,2,3],8:[1,2,3]};
 const S04 = new Set([7,8]);
 function isS04(a){return S04.has(parseInt(a));}
+function isBulk(a){return parseInt(a)>=50&&parseInt(a)<=61;}
 
 // Velocity label map
 const VEL_LABEL = {A:'FAST',B:'MEDIUM',C:'SLOW',CONS:'CONSUMABLE'};
-const VEL_COLOR = {FAST:'#00e676',MEDIUM:'#00d4ff',SLOW:'#ffab00',CONSUMABLE:'#d97706'};
-const VEL_BG    = {FAST:'rgba(0,230,118,.18)',MEDIUM:'rgba(0,212,255,.15)',SLOW:'rgba(255,171,0,.15)',CONSUMABLE:'rgba(217,119,6,.15)'};
-const FAM_COLOR = {A:'#3B82F6',B:'#10B981',C:'#F59E0B',D:'#8B5CF6',E:'#EC4899',F:'#06B6D4',G:'#F97316',H:'#EF4444',Z:'#6B7280',SLOW:'#374151',CONS:'#92400E'};
+const VEL_COLOR = {FAST:'#16a34a',MEDIUM:'#d97706',SLOW:'#dc2626',CONSUMABLE:'#ea580c'};
+const VEL_BG    = {FAST:'rgba(22,163,74,.12)',MEDIUM:'rgba(217,119,6,.12)',SLOW:'rgba(220,38,38,.10)',CONSUMABLE:'rgba(234,88,12,.10)'};
+const FAM_COLOR = {A:'#2563eb',B:'#16a34a',C:'#d97706',D:'#7c3aed',E:'#0891b2',F:'#ea580c',G:'#dc2626',H:'#1d4ed8',Z:'#4a5368',SLOW:'#8a93a8',CONS:'#92400e'};
 
 function velLabel(d){ return VEL_LABEL[d.abc_class]||'SLOW'; }
 function velColor(d){ return VEL_COLOR[velLabel(d)]||'#ffab00'; }
@@ -772,12 +781,13 @@ const BOM_LEG=[
   {c:'transparent',n:'Future',b:'1px dashed #3a5068'},
 ];
 const OCC_LEG=[
-  {c:'rgba(0,230,118,.7)',n:'Occupied'},{c:'rgba(255,171,0,.5)',n:'Partial'},
+  {c:'rgba(99,102,241,.35)',n:'Bulk Floor (TCO)'},
+  {c:'rgba(22,163,74,.6)',n:'Occupied'},{c:'rgba(255,171,0,.5)',n:'Partial'},
   {c:'var(--sf2)',n:'Empty/Unknown'},{c:'rgba(234,179,8,.18)',n:'S04'},
   {c:'transparent',n:'Future',b:'1px dashed #3a5068'},
 ];
 
-const VEL_MAP_COLORS={FAST:'rgba(0,230,118,.65)',MEDIUM:'rgba(0,212,255,.55)',SLOW:'rgba(255,171,0,.45)',CONSUMABLE:'rgba(217,119,6,.45)'};
+const VEL_MAP_COLORS={FAST:'rgba(22,163,74,.6)',MEDIUM:'rgba(217,119,6,.5)',SLOW:'rgba(220,38,38,.45)',CONSUMABLE:'rgba(234,88,12,.45)'};
 
 function getBayColor(a,b){
   const bk=a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0');
@@ -882,6 +892,8 @@ function buildMap(){
     unit.appendChild(faces);
     wrap.appendChild(unit);
   }
+
+  buildBulkZone(wrap);
 }
 
 function mkSpacer(label){
@@ -889,6 +901,50 @@ function mkSpacer(label){
   sp.className='spacer';
   sp.textContent=label;
   return sp;
+}
+
+function buildBulkZone(wrap){
+  // Separator between highbay and bulk zone
+  const sep=document.createElement('div');
+  sep.style.cssText='width:24px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;font-family:var(--cond);font-weight:700;font-size:8px;letter-spacing:.1em;color:rgba(99,102,241,.7);margin:0 4px;';
+  sep.textContent='BULK FLOOR (TCO)';
+  wrap.appendChild(sep);
+
+  for(let a=50;a<=61;a++){
+    const unit=document.createElement('div');
+    unit.className='aisle-unit bulk-zone';
+
+    const lbl=document.createElement('div');
+    lbl.className='aislelbl bulk-zone-label';
+    lbl.textContent=a.toString();
+    unit.appendChild(lbl);
+
+    const faces=document.createElement('div');
+    faces.className='aisle-faces';
+
+    // Bulk aisles: single column only (no odd/even split — floor locations)
+    const col=document.createElement('div');
+    col.className='face-col';
+    const bays=AISLE_BAYS[String(a)]||[];
+    bays.forEach(b=>{
+      const cell=document.createElement('div');
+      cell.className='bc bc-bulk';
+      cell.dataset.a=a; cell.dataset.b=b;
+      cell.title='Bulk Floor '+a+'-'+b.toString().padStart(2,'0')+'-A1 (TCO)';
+      cell.addEventListener('mouseenter',ev=>{
+        const tip=document.getElementById('mapTip');
+        tip.innerHTML='<div class="tip-sku" style="color:rgba(99,102,241,.9)">BULK FLOOR — TCO</div>'
+          +'<div class="tip-bin">'+a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0')+'-A1</div>'
+          +'<div class="tip-desc">Floor location — no fixed SKU assignment yet</div>';
+        tip.classList.add('show');moveTip(ev);
+      });
+      cell.addEventListener('mouseleave',hideTip);
+      col.appendChild(cell);
+    });
+    faces.appendChild(col);
+    unit.appendChild(faces);
+    wrap.appendChild(unit);
+  }
 }
 
 function mkCell(a,b,fut,s04){
