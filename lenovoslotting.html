@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEVA Logistics — Slotting Tool v7</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@400;500;600;700;900&family=Barlow+Condensed:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0c0f;--sf:#111418;--sf2:#181c22;--bd:#252a33;--bd2:#2e3540;--tx:#e8ecf0;--tx2:#8a93a0;--tx3:#525c6a;--ac:#00d4ff;--adm:rgba(0,212,255,.12);--ok:#00e676;--wn:#ffab00;--dn:#ff5252;--pu:#a78bfa;--br:#d97706;--mono:'Share Tech Mono',monospace;--sans:'Barlow',sans-serif;--cond:'Barlow Condensed',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:15px;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.025) 2px,rgba(0,0,0,.025) 4px);pointer-events:none;z-index:9999;}
+
+/* VELOCITY BADGES */
+.badge{font-family:var(--cond);font-weight:700;font-size:12px;letter-spacing:.12em;padding:3px 10px;border-radius:2px;text-transform:uppercase;}
+.v-FAST{background:rgba(0,230,118,.18);color:#00e676;border:1px solid rgba(0,230,118,.4);}
+.v-MEDIUM{background:rgba(0,212,255,.15);color:#00d4ff;border:1px solid rgba(0,212,255,.35);}
+.v-SLOW{background:rgba(255,171,0,.15);color:#ffab00;border:1px solid rgba(255,171,0,.35);}
+.v-CONSUMABLE{background:rgba(217,119,6,.15);color:#d97706;border:1px solid rgba(217,119,6,.35);}
+/* Depleted overlay — small secondary indicator */
+.dep-tag{font-family:var(--cond);font-weight:700;font-size:8px;letter-spacing:.1em;padding:1px 6px;border-radius:2px;background:rgba(255,82,82,.15);color:#ff5252;border:1px solid rgba(255,82,82,.3);text-transform:uppercase;margin-left:4px;}
+
+header{background:var(--sf);border-bottom:2px solid var(--bd2);padding:0 18px;display:flex;align-items:center;gap:12px;height:54px;position:sticky;top:0;z-index:200;}
+.logo{background:var(--ac);color:#000;font-family:var(--cond);font-weight:900;font-size:11px;letter-spacing:.08em;padding:3px 9px;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,0 100%);}
+header h1{font-family:var(--cond);font-weight:900;font-size:22px;letter-spacing:.04em;}
+header h1 span{color:var(--ac);}
+.htabs{margin-left:auto;display:flex;}
+.htab{font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:.08em;padding:6px 14px;border:none;background:transparent;color:var(--tx3);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;}
+.htab.active{color:var(--ac);border-bottom-color:var(--ac);}
+.hmeta{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;color:var(--tx3);margin-left:12px;}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+.tpanel{display:none;height:calc(100vh - 54px);}
+.tpanel.active{display:flex;}
+#mapPanel.active,#uploadPanel.active{display:block;overflow-y:auto;padding:20px 24px;}
+
+/* LEFT PANEL */
+.lpanel{width:460px;flex-shrink:0;background:var(--sf);border-right:2px solid var(--bd2);display:flex;flex-direction:column;overflow:hidden;}
+.lhdr{padding:14px 14px 0;}
+.slbl{font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.14em;color:var(--tx3);text-transform:uppercase;margin-bottom:6px;}
+.mrow{display:flex;gap:4px;margin-bottom:8px;}
+.mbtn{flex:1;font-family:var(--cond);font-weight:700;font-size:13px;padding:5px;border-radius:3px;border:1.5px solid var(--bd2);color:var(--tx3);background:transparent;cursor:pointer;transition:all .12s;text-align:center;}
+.mbtn.active{border-color:var(--ac);color:var(--ac);background:var(--adm);}
+.sbox{position:relative;}
+.sico{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--tx3);font-size:13px;pointer-events:none;}
+#searchInput{width:100%;background:var(--sf2);border:2px solid var(--bd2);border-radius:4px;color:var(--tx);font-family:var(--mono);font-size:16px;padding:11px 10px 11px 34px;outline:none;transition:border-color .15s;text-transform:uppercase;}
+#searchInput:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--adm);}
+#searchInput::placeholder{color:var(--tx3);text-transform:none;font-family:var(--sans);font-size:11px;}
+
+/* FILTER ROWS */
+.filter-section{padding:8px 14px 0;}
+.filter-row-lbl{font-family:var(--cond);font-weight:700;font-size:8px;letter-spacing:.14em;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;margin-top:6px;}
+.frow{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:2px;}
+.pill{font-family:var(--cond);font-weight:700;font-size:12px;letter-spacing:.06em;padding:4px 11px;border-radius:2px;border:1.5px solid var(--bd2);color:var(--tx2);background:transparent;cursor:pointer;transition:all .12s;}
+.pill:hover,.pill.active{border-color:var(--ac);color:var(--ac);}
+.pill.active{background:var(--adm);}
+/* Velocity pills styled by class */
+.pill-FAST{border-color:rgba(0,230,118,.5);color:#00e676;}
+.pill-FAST.active{background:rgba(0,230,118,.2);border-color:#00e676;color:#00e676;}
+.pill-MEDIUM{border-color:rgba(0,212,255,.4);color:#00d4ff;}
+.pill-MEDIUM.active{background:rgba(0,212,255,.12);border-color:#00d4ff;}
+.pill-SLOW{border-color:rgba(255,171,0,.4);color:#ffab00;}
+.pill-SLOW.active{background:rgba(255,171,0,.12);border-color:#ffab00;}
+.pill-CONSUMABLE{border-color:rgba(217,119,6,.4);color:#d97706;}
+.pill-CONSUMABLE.active{background:rgba(217,119,6,.12);border-color:#d97706;}
+
+.rmeta{padding:8px 14px 6px;font-family:var(--mono);font-size:13px;color:var(--tx3);border-bottom:1px solid var(--bd);}
+.rmeta strong{color:var(--tx2);}
+.slist{flex:1;overflow-y:auto;padding:3px 0;}
+.slist::-webkit-scrollbar{width:3px;}
+.slist::-webkit-scrollbar-thumb{background:var(--bd2);}
+.sitem{padding:7px 14px;cursor:pointer;border-left:3px solid transparent;transition:all .1s;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--bd);}
+.sitem:hover{background:var(--sf2);}
+.sitem.sel{background:var(--adm);border-left-color:var(--ac);}
+.sitem.dep{opacity:.5;}
+.cdot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.sinfo{flex:1;min-width:0;}
+.scode{font-family:var(--mono);font-size:14px;color:var(--tx);}
+.sitem.sel .scode{color:var(--ac);}
+.sdesc{font-size:12px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+.sright{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;}
+.sbin{font-family:var(--mono);font-size:12px;color:var(--tx3);}
+.sitem.sel .sbin{color:var(--ac);}
+.nores{padding:24px 14px;text-align:center;color:var(--tx3);font-size:14px;}
+
+/* DETAIL */
+.dpanel{flex:1;overflow-y:auto;padding:18px 22px;background:var(--bg);}
+.dpanel::-webkit-scrollbar{width:3px;}
+.dpanel::-webkit-scrollbar-thumb{background:var(--bd2);}
+.estate{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--tx3);}
+.eicon{font-size:42px;opacity:.1;}
+.estate h2{font-family:var(--cond);font-weight:700;font-size:21px;letter-spacing:.06em;}
+.estate p{font-size:14px;max-width:220px;text-align:center;line-height:1.6;}
+.rcard{animation:si .18s ease;}
+@keyframes si{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:translateY(0);}}
+
+/* BIN HERO */
+.bhero{background:var(--sf);border:2px solid var(--bd2);border-radius:6px;padding:18px 22px;margin-bottom:12px;position:relative;overflow:hidden;}
+.bhero::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--fc,var(--ac));}
+.bhlbl{font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.15em;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;}
+.bhaddr{font-family:var(--mono);font-size:42px;letter-spacing:.06em;line-height:1;color:var(--ac);text-shadow:0 0 18px rgba(0,212,255,.22);}
+.bhaddr.dep{color:var(--dn);}
+.bhbrk{font-family:var(--mono);font-size:12px;color:var(--tx3);margin-top:4px;}
+.bhbrk span{color:var(--tx2);margin:0 3px;}
+.bhbdg{display:inline-flex;align-items:center;gap:5px;margin-top:9px;padding:4px 10px;border-radius:3px;font-family:var(--cond);font-weight:700;font-size:11px;letter-spacing:.06em;}
+.bhcopy{position:absolute;top:12px;right:12px;background:var(--sf2);border:1.5px solid var(--bd2);color:var(--tx2);font-family:var(--cond);font-weight:700;font-size:10px;letter-spacing:.08em;padding:5px 12px;border-radius:3px;cursor:pointer;transition:all .12s;}
+.bhcopy:hover{border-color:var(--ac);color:var(--ac);background:var(--adm);}
+.bhcopy.cp{border-color:var(--ok);color:var(--ok);}
+.depbanner{background:rgba(255,82,82,.08);border:1.5px solid rgba(255,82,82,.3);border-radius:4px;padding:9px 12px;margin-bottom:12px;font-family:var(--cond);font-weight:700;font-size:11px;color:var(--dn);letter-spacing:.04em;}
+
+/* GRID */
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.dc{background:var(--sf);border:1.5px solid var(--bd);border-radius:4px;padding:10px 12px;}
+.dc.w{grid-column:1/-1;}
+.dclbl{font-family:var(--cond);font-weight:700;font-size:12px;letter-spacing:.1em;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;}
+.dcval{font-size:15px;color:var(--tx);font-weight:500;}
+.dcval.mn{font-family:var(--mono);font-size:13px;}
+.fbar{margin-top:5px;height:3px;background:var(--bd);border-radius:2px;overflow:hidden;}
+.fbari{height:100%;border-radius:2px;}
+.qrow{display:flex;align-items:baseline;gap:6px;margin-top:3px;}
+.qnum{font-family:var(--mono);font-size:19px;font-weight:600;}
+.qlbl{font-size:10px;color:var(--tx3);}
+
+/* BAY GRID */
+.baysec{background:var(--sf);border:1.5px solid var(--bd);border-radius:4px;overflow:hidden;margin-bottom:12px;}
+.bayhdr{padding:8px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;}
+.baytitle{font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.1em;color:var(--tx2);text-transform:uppercase;}
+.baygrid{padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:4px;}
+.bbc{background:var(--sf2);border:1px solid var(--bd2);border-radius:3px;padding:7px 10px;font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:1px;cursor:pointer;transition:all .12s;}
+.bbc:hover{border-color:var(--ac);background:var(--adm);}
+.bbc.cur{border-color:var(--ac);color:var(--ac);background:var(--adm);}
+.bbc.occ{border-color:rgba(0,230,118,.5);color:var(--ok);}
+.bbc.emp{color:var(--tx3);}
+.bbc-a{font-size:13px;font-weight:600;}
+.bbc-s{font-size:11px;opacity:.7;}
+
+/* FAMILY */
+.fsec{background:var(--sf);border:1.5px solid var(--bd);border-radius:4px;overflow:hidden;}
+.fshdr{padding:8px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;}
+.fstitle{font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.1em;color:var(--tx2);text-transform:uppercase;}
+.fcnt{font-family:var(--mono);font-size:13px;padding:1px 6px;border-radius:10px;background:var(--sf2);color:var(--tx3);}
+.fmem{padding:6px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:7px;cursor:pointer;transition:background .1s;}
+.fmem:last-child{border-bottom:none;}
+.fmem:hover{background:var(--sf2);}
+.fmem.cur{background:var(--adm);}
+.fmem.dep{opacity:.45;}
+.fmsku{font-family:var(--mono);font-size:13px;color:var(--tx);width:110px;flex-shrink:0;}
+.fmem.cur .fmsku{color:var(--ac);}
+.fmdesc{flex:1;font-size:12px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fmbin{font-family:var(--mono);font-size:12px;color:var(--tx3);flex-shrink:0;}
+.fmem.cur .fmbin{color:var(--ac);}
+.yh{font-family:var(--cond);font-weight:700;font-size:8px;color:var(--ac);background:var(--adm);padding:1px 5px;border-radius:2px;flex-shrink:0;}
+
+.abar{margin-bottom:12px;display:flex;gap:7px;}
+.abtn{font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.1em;padding:9px 16px;border-radius:3px;cursor:pointer;border:1.5px solid var(--bd2);color:var(--tx2);background:var(--sf);text-transform:uppercase;transition:all .12s;display:flex;align-items:center;gap:4px;}
+.abtn:hover{border-color:var(--ac);color:var(--ac);background:var(--adm);}
+
+/* BIN LOOKUP */
+.blr{background:var(--sf);border:2px solid var(--bd2);border-radius:6px;padding:18px 22px;margin-bottom:14px;}
+.blr-lbl{font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.15em;color:var(--tx3);text-transform:uppercase;margin-bottom:4px;}
+.blr-bin{font-family:var(--mono);font-size:42px;color:var(--ac);letter-spacing:.06em;text-shadow:0 0 18px rgba(0,212,255,.2);}
+.blr-sub{font-size:14px;color:var(--tx3);margin-top:4px;font-family:var(--mono);}
+
+/* UPLOAD */
+.upgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px;}
+.upcard{background:var(--sf);border:2px solid var(--bd2);border-radius:6px;padding:20px;transition:border-color .2s;}
+.upcard.done{border-color:rgba(0,230,118,.4);}
+.uptitle{font-family:var(--cond);font-weight:900;font-size:19px;letter-spacing:.06em;margin-bottom:4px;}
+.updesc{font-size:14px;color:var(--tx3);line-height:1.5;margin-bottom:14px;}
+.updrop{border:2px dashed var(--bd2);border-radius:4px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;position:relative;}
+.updrop:hover,.updrop.drag{border-color:var(--ac);background:var(--adm);}
+.updrop input{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.upico{font-size:28px;margin-bottom:6px;opacity:.4;}
+.uptxt{font-family:var(--cond);font-weight:700;font-size:14px;color:var(--tx3);letter-spacing:.06em;}
+.uphint{font-size:13px;color:var(--tx3);margin-top:3px;}
+.upstat{margin-top:10px;font-family:var(--mono);font-size:10px;min-height:16px;}
+.upstat.ok{color:var(--ok);}.upstat.err{color:var(--dn);}.upstat.loading{color:var(--wn);}
+.upstats{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;}
+.upst{background:var(--sf2);border:1px solid var(--bd);border-radius:3px;padding:8px 12px;flex:1;min-width:80px;}
+.upst-n{font-family:var(--mono);font-size:24px;font-weight:600;color:var(--ac);}
+.upst-l{font-size:13px;color:var(--tx3);margin-top:2px;}
+.upts{font-family:var(--mono);font-size:10px;color:var(--tx3);margin-top:8px;}
+
+/* MAP */
+.maphdr{margin-bottom:16px;}
+.maphdr h2{font-family:var(--cond);font-weight:900;font-size:24px;letter-spacing:.06em;margin-bottom:3px;}
+.maphdr p{font-size:14px;color:var(--tx3);}
+.mapctrl{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.maplbl{font-family:var(--cond);font-weight:700;font-size:10px;letter-spacing:.1em;color:var(--tx3);text-transform:uppercase;}
+.vbtn{font-family:var(--cond);font-weight:700;font-size:12px;padding:5px 12px;border-radius:3px;border:1.5px solid var(--bd2);color:var(--tx2);background:transparent;cursor:pointer;transition:all .12s;}
+.vbtn.active{border-color:var(--ac);color:var(--ac);background:var(--adm);}
+.legwrap{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+.legitem{display:flex;align-items:center;gap:5px;font-family:var(--cond);font-weight:700;font-size:12px;letter-spacing:.06em;color:var(--tx2);}
+.legdot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.floorwrap{background:var(--sf);border:2px solid var(--bd2);border-radius:8px;padding:14px 16px;overflow-x:auto;overflow-y:auto;max-height:calc(100vh - 220px);}
+.dropbar{background:#1a2030;border:2px dashed #3a4a5a;border-radius:4px;padding:8px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.08em;color:var(--ac);}
+.aisleswrap{display:flex;flex-direction:row;gap:0;align-items:flex-start;min-width:max-content;}
+/* Each aisle = label + two face columns + travel gap */
+.aisle-unit{display:flex;flex-direction:column;align-items:center;margin-right:6px;}
+.aisle-unit.future{opacity:.38;}
+.aislelbl{font-family:var(--mono);font-size:11px;color:var(--tx3);text-align:center;margin-bottom:3px;letter-spacing:.05em;}
+.aisle-faces{display:flex;flex-direction:row;gap:3px;align-items:flex-start;}
+.face-col{display:flex;flex-direction:column;gap:2px;width:18px;}
+.travel-lane{width:5px;background:rgba(255,255,255,.03);border-radius:1px;flex-shrink:0;}
+.bc{width:18px;height:12px;border-radius:1px;cursor:pointer;transition:all .12s;border:1px solid transparent;position:relative;}
+.bc:hover{filter:brightness(1.3);border-color:rgba(255,255,255,.3);}
+.bc.selbc{border-color:#fff!important;box-shadow:0 0 0 2px rgba(255,255,255,.35);}
+.bc-empty{background:var(--sf2);border-color:var(--bd);}
+.bc-s04{background:rgba(234,179,8,.18);border-color:rgba(234,179,8,.5);}
+.bc-future{background:transparent;border:1px dashed #2e3a48;opacity:.5;cursor:default!important;}
+.bc-future:hover{filter:none!important;border-color:#2e3a48!important;}
+.bclbl{display:none;}
+.spacer{width:10px;display:flex;align-items:center;justify-content:center;color:#3a4a5a;font-size:6px;writing-mode:vertical-rl;font-family:var(--mono);margin-right:6px;}
+.tip{position:fixed;background:var(--sf);border:1.5px solid var(--bd2);border-radius:4px;padding:10px 13px;font-size:14px;pointer-events:none;z-index:300;display:none;max-width:220px;}
+.tip.show{display:block;}
+.tip-sku{font-family:var(--mono);font-size:13px;color:var(--ac);}
+.tip-bin{font-family:var(--mono);font-size:12px;color:var(--tx2);margin-top:1px;}
+.tip-desc{font-size:12px;color:var(--tx3);margin-top:2px;}
+.tip-st{margin-top:3px;}
+
+.mover.open{display:flex;}
+
+
+
+
+
+
+
+
+
+
+
+/* MAP POPOVER */
+.map-pop{position:fixed;background:var(--sf);border:2px solid var(--bd2);border-radius:6px;padding:12px 14px;z-index:400;min-width:220px;max-width:280px;box-shadow:0 8px 32px rgba(0,0,0,.6);display:none;}
+.map-pop.show{display:block;animation:si .15s ease;}
+.map-pop-sku{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--ac);margin-bottom:2px;}
+.map-pop-bin{font-family:var(--mono);font-size:13px;color:var(--tx2);margin-bottom:4px;}
+.map-pop-desc{font-size:13px;color:var(--tx2);margin-bottom:6px;line-height:1.4;}
+.map-pop-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+.map-pop-hint{font-size:12px;color:var(--tx3);font-family:var(--mono);border-top:1px solid var(--bd);padding-top:6px;}
+.map-pop-close{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--tx3);cursor:pointer;font-size:13px;line-height:1;}
+
+/* OVERFLOW BIN */
+.overflow-card{background:var(--sf);border:2px solid var(--wn);border-radius:6px;padding:14px 18px;margin-bottom:12px;position:relative;overflow:hidden;}
+.overflow-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--wn);}
+.overflow-lbl{font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.15em;color:var(--wn);text-transform:uppercase;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.overflow-lbl::before{content:'⚠';font-size:11px;}
+.overflow-addr{font-family:var(--mono);font-size:28px;color:var(--wn);letter-spacing:.06em;line-height:1;}
+.overflow-sub{font-family:var(--mono);font-size:10px;color:var(--tx3);margin-top:4px;}
+.overflow-reason{font-size:11px;color:var(--tx2);margin-top:8px;padding:6px 10px;background:rgba(255,171,0,.08);border-radius:3px;border-left:3px solid var(--wn);}
+.primary-lbl{font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.15em;color:var(--ok);text-transform:uppercase;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.primary-lbl::before{content:'✓';font-size:11px;}
+.no-occ-note{font-size:11px;color:var(--tx3);margin-top:8px;padding:6px 10px;background:var(--sf2);border-radius:3px;border-left:3px solid var(--bd2);}
+
+/* ZEBRA / PRINT */
+#printTarget{display:none;position:fixed;top:0;left:0;width:100%;background:#fff;z-index:-1;}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  #printTarget{display:block !important;position:static !important;}
+  #printTarget 
+  #printTarget *{visibility:visible !important;}
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="data:image/png;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCABIAKsDASIAAhEBAxEB/8QAHQABAAIDAQEBAQAAAAAAAAAAAAYHBAUIAwIBCf/EAEYQAAEDBAADBAQJCQUJAAAAAAECAwQABQYRBxIhCBMxQRYiUWEUFRgyQlSBkdIXI1ZxgpWisdEJUldioTRDZ5OWpdPk8P/EABsBAQACAwEBAAAAAAAAAAAAAAADBAECBQYH/8QALBEAAQMCBAUDBAMAAAAAAAAAAQACAwQRBRIhMQZBUWHwE3GhIiOBwZGx4f/aAAwDAQACEQMRAD8A5cpSlerXESlKURKUpREpSlESlKURKUpREpSlESlKURKUpREpSlESlKURKsTgBwvmcU83TZ0SFQ7bFR39wlJAKm296CUg9CtR6D2dTo60a7rr3+zvjMiFmcvl/PFyI3zexIDp195/0FQVUhjiLhupYWB7wCrTcxDgLwrtsSNebfjEJakcrb11Q29Jf9qvXBUevjoAD3VjemvZt+s4N+72vwVyR2qrlNuXHrJzMfW6IsgRmAT0bbQkaSPYOpP6yT51V9VI6LO0Oc43KmdUZSQGhf0H9Nezb9Zwb93tfgrlrtDM2PMON8aDw2bt0yLPYjx4jduQlDZdJII0kAJO+p2PfVO1cHY4iMS+0Hj/AH6OcMokuoB8OYML0fs3v7KlbTinBkBJsFoZTKQ0hdO4TwS4UcMcQan5kxZp8tCUqmXK8cimQ5r5raV+qE73oa5j57rK9Nezb9Zwb93tfgrM7Q3Bybxb+KmBmC7LBt/OsxhA79LritDnP5xHUAEDofE+2qj+Rf8A8Sf+x/8AsVz2OjkGaWQ3Vpwe02Y3RWpHyHs4XqQ1amjgchyUsNNtKgsp51E6ABKB134VS/ax4Q2rh8q28Q8IhtwoiJSW5sI+uyhZ6oUlKvoq0UqT4dR00TW9tXY1jR7lGfmcQXZEdt1K3GmrT3S1pB2QF98eU+/R1Ui7d+XWy38No+IF5K7ndpCHg0nRLbLStlavNO1coHt0r2GpInNbM0ROJB3WjwSwl4st/YMc4dcbOCCpNsx2zWqRcYxaW7EhNtuQpaNHW0gHQWAdb9ZJ99cH5NZbjjmQT7Dd45jzoD6mH0HyUk62D5g+IPmCD51cXY84nehGfCxXSRyWK+KSy4VH1WJHg257gfmn3EHyq0u3Twx+GW5niVZ425EUJj3dKB1W10Db360n1T49CnwCTViJxp5jG7Y7KN4EsecbjdcdVlWi3TbvdItrtsZyVNlupZYZbG1OLUdAD9ZNYtdb9hfhaD3nE69Rx9OPZm1j9lx/+aE/t9PA1cnmELC4qvHGXusFZEPCuH3BTgeZuSWOzXaVb45dlPyIjbjkuUvwQgrG9FWkgeSRs+dcRtiVmWXSp8hpmOh95TzyI7aW22kk9EISBpI8gNVbnbK4nqzPN04lZny5ZrK6W1FBBTJleClDXiE/NH7R86iuLWpNptSGlAd+567x/wA3s+yvP4hWuoKUvv8Acft27+dl7DhfAxjFeGuH2o9Xd+g/P9XXi+1b7VNiRvgrCIkpJZ6pBAWOqd78d7I6+wVoM7sDUVAuUFoIaJ08hPgk+SgPIeX3Vvs7jGRjrq0/PYUl1P2HR/0Jr5xa4tX2yqjytLdQnu30n6QI6K+3+dcGjqJoImVzCSAcrx16H+Db3AX0HFaKlraiTB5Whpc0PiNgLHYgfkXt0J6BVnSs+/W1y1XN2IvZSDttR+kk+BrAr6BFK2Vgew3B1XxGop5KaV0Mos5psR3CUpSt1CldW/2el7jM3TK8fddbTIktR5TCSrSlhsrSvQ89c6K5SrZYvfrvjF/h36wznINyhr52H2wCUnRB6EEEEEgggggkEEGop4vVjLFvE/I4OV99qvgzm/5Ubnk1gsNwvlruykyAqCwXnGXNBKm1ITtXiNg61pQ67BqoPyYcS/8ADzLv3LI/BXROFdsRDdvaj5hijzspCAFyrc8nTp9vdr1y/Yoj3CpF8sTB/wBGMi+5n8dU2yVMYDcl7Kw5kLjfMuVPyYcS/wDDzLv3LI/BUq7PUqXw+7QePelEKRZlB1UeQ3PZUwtpLzSkJUoLAKRtSTs+VdA/LEwf9GMi+5n8dcx8fc3t/EPibPyq1xJUSNJaZQlqSE84KG0pO+UkeVSsdLLdkjbAhRuaxlnNNyuze05F4ttWu33nhZcpgUwVNz4EZptbjiT1S4kLB3o7BCep5gdaB1zn6Zdq36nnP/Tqv/DWy4S9qy+4zZY1kyy0HII8ZCWmZiHw1IS2AAAvYIcIA1s6J8yT1qyfliYP+jGRfcz+OqrY5Yhl9MO7qcvY83zEKn5OWdqqQwplyLnyUqGiW7C42r7FJaBH2GqqziyZ1DlqvGa2fI40ia4dy7tFeQp9YH99wDmIGvPwrrX5YmD/AKMZF9zP46qHtPcbse4q2C0W+z2q6QXYMpbyzLDfKpKka6cqj1qxC6UPAMYAUUgZlvmuqErv3ss8QYnFDha/juQ91LuVvY+A3Fl7R+FR1JKUrI8wpO0q94PtrgKpTwtzu+cOsvj5HYXEd82C28y4NtyGiRzNq9x0Oo6ggGpqqD1mWG42UcMnpuvyVoO9nLITx7OEIjzU44XfhIuxQeQQvH5+td7/ALvWvn9dcvWuhu01xAg8J+FUfHscDcO5TY/wG1stH/ZWEpCVOAHr6qdJB/vEHyNRY9sTDfijvhi19+MfD4NzNd1/zObf8FcqcUM7vfEXMX8jyB0Ba9NtMtD1I7IJ0hAPs2ep8SSTVRsUszwZRYN+VOXsjBEZ1K++H9pMmUq6yAShpX5vf0l+Z+z+dT2obBzC0wobUViFKS22nlHzfv8AGvb05t/1OV/D/WvI4nRYjXVBkMRtsNtl9l4dxbAsHoW04qG5t3HXUnfly2HZSeYymTEejq1yuoKD9o1VV2S4PWW8B7rpCih5A+knfUf/AHsqW+nNv+pyv4f61C7zIYl3SRJjoUht1ZWEqA2CfHw9+66eA0E8QlhqWWa4eedl5/jXGqKodT1dBMDJGTte/UfI+VP8ttrd6syZUTTjrae8ZUn6aT4iq1qUYtlKbXCVEltuvNpVtrk1tIPiOvl/U1pb7Ihy7i5JgtONNuHmUhYA0rz1ryq/g8FTRvfTSC7Bq0/rzndcPiqroMViixCBwEpFns536/r2t3WDSlK768UlKUoiUpSiJSlKIlKUoiVLOHGKR8pRk6pEt2P8TWCTdW+RIPeLaUgBB34A856+6onUq4a5o9hNyuUpFog3Zm5W122yY0wrDa2nFIKuqFJO/UA8fM1q/Nl+ndZba+q/OFuI+muXN2ZyeLfFRHely5Rb5y0y0grWQnY2dDQGx1NSDJ8KxKZw+mZpgV3u8mLa5jcW5Rbsy228gO7DTqC2SCklJ6HqN+ejWhtmbSrJnvpZjdqt9oIBQLe0FuRu7U33bjZC1FRSsFW/W2CroRoa2ebcSl3vGTjFjxm04vZ3pIly49v5z8KdA0krUsk6Ts6SNDqPHQ1G4SFwI28utxlym6kWKcMcZXaccTkMnKpt9ySK5NhW+wQG3yxHSpSQ45zqBXvkUeVPgB1NRPBsLbvlyy2DcHZcJ2w2SbcAgthKy7H0O7Wk711JB14arcYZxfnWG1WiDccZsl/XYlldnlTEuJfhnn5+XnbWnnRzdeVX8ulR+0Z5c7dfcovAixHZGSQZkOUCFBLYkq5lqQN9CD4bJ9+61Al1880WSWaKTcJuHFkynDLtkd0l36U5DkiOm3WKI3JlIT3fP8IcQpQPdfR9UE7rXcD8SxTN8p9G77cr3BmyQtUJcKO0tspbacdc7wrUCDpAA0Dsnrrxrx4YcRvQNpb8LFLHPu6Hu/hXOUlzvoq+Tl0OVYCk6JPKR4nrvprTYFl0/EM0j5VEYYlTGA/6j4PIoutLbUTykHwWT+uslshzWPssAt0+VvcKxPGMu4izLNaZ14RZUQJEth6U023JUWY5cKVJSVJG1JUOhPTR91efD3ELFcMXvOY5dcrhDsdreZihq3spckyn3eYpQnnISkAJJJP2VpeH+VSsOvy7vDisyXVxH4vI6SEhLzZbUenmAo69+vHwrN4f53LxOLcbY9abbfLJc+7+G224IUptxSCShaSkhSFjZ0oHz67rLg/W3b/UaW81k4xi+MZVxbh4xZ7/ACoVhmv8rU+5MobeSkNlRSUhXLzFQKE9QCSnw3qsbizjluxbK/iq2xMkiNBhK1NX2IhiQFEnwCCUqRoDSh7/AGV4jLIZz4ZQ5iGPqihe/iZLK0wuXk5dcoVv/Nvfzuvur64lZrLza5wZDtuh2yHboSIMCFF5ihhlJUQNrJUo7UepNZAfnHSywcuU9VFaUpUq0SlKURKUpREpSlESlKURKUpREpSlESlKURKUpREpSlESlKURKUpRF//Z" alt="CEVA Logistics" style="height:34px;width:auto;flex-shrink:0;margin-right:4px">
+  <h1>Slotting <span>Tool</span> <span style="font-size:13px;color:var(--tx3);font-weight:400">v7</span></h1>
+  <div class="htabs">
+    <button class="htab active" onclick="switchTab('lookup')">SKU / BIN LOOKUP</button>
+    <button class="htab" onclick="switchTab('map')">HEAT MAP</button>
+    <button class="htab" onclick="switchTab('upload')">DATA UPLOADS</button>
+  </div>
+  <div class="hmeta"><div class="dot"></div><span id="clock">--:--:--</span><span id="cntbadge">159 SKUs &middot; ABC Velocity</span></div>
+</header>
+
+<div id="lookupPanel" class="tpanel active">
+  <div class="lpanel">
+    <div class="lhdr">
+      <div class="slbl">Search Mode</div>
+      <div class="mrow">
+        <button class="mbtn active" id="modeSku" onclick="setMode('sku')">&#9638; SKU / MATERIAL</button>
+        <button class="mbtn" id="modeBin" onclick="setMode('bin')">&#8862; BIN LOCATION</button>
+      </div>
+      <div class="sbox"><span class="sico">&#9877;</span>
+        <input type="text" id="searchInput" placeholder="Scan barcode or type SKU..." autofocus autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div id="skuFilters">
+      <div class="filter-section">
+        <div class="filter-row-lbl" style="color:var(--tx2)">Velocity</div>
+        <div class="frow" id="velRow">
+          <button class="pill pill-FAST active" data-vel="all">ALL</button>
+          <button class="pill pill-FAST" data-vel="FAST">&#9650; FAST</button>
+          <button class="pill pill-MEDIUM" data-vel="MEDIUM">&#9654; MEDIUM</button>
+          <button class="pill pill-SLOW" data-vel="SLOW">&#9660; SLOW</button>
+          <button class="pill pill-CONSUMABLE" data-vel="CONSUMABLE">&#9632; CONSUMABLE</button>
+        </div>
+        <div class="filter-row-lbl" style="margin-top:8px;color:var(--tx2)">BOM Family</div>
+        <div class="frow" id="filterRow">
+          <button class="pill active" data-filter="all">ALL</button>
+          <button class="pill" data-filter="A">FAM-A</button>
+          <button class="pill" data-filter="B">FAM-B</button>
+          <button class="pill" data-filter="C">FAM-C</button>
+          <button class="pill" data-filter="D">FAM-D</button>
+          <button class="pill" data-filter="E">FAM-E</button>
+          <button class="pill" data-filter="F">FAM-F</button>
+          <button class="pill" data-filter="G">FAM-G</button>
+          <button class="pill" data-filter="H">FAM-H</button>
+          <button class="pill" data-filter="Z">STANDALONE</button>
+          <button class="pill" data-filter="SLOW">SLOW MOVER</button>
+          <button class="pill" data-filter="CONS">CONSUMABLE</button>
+        </div>
+      </div>
+    </div>
+    <div class="rmeta" id="rmeta"><strong>159</strong> SKUs</div>
+    <div class="slist" id="skuList"></div>
+  </div>
+  <div class="dpanel" id="detailPanel">
+    <div class="estate" id="emptyState">
+      <div class="eicon">&#9638;</div>
+      <h2 id="etitle">SELECT A SKU</h2>
+      <p id="edesc">Search by SKU, material number, or description. Filter by velocity or BOM family.</p>
+    </div>
+    <div class="rcard" id="resultCard" style="display:none"></div>
+  </div>
+</div>
+
+<div id="mapPanel" class="tpanel">
+  <div class="maphdr">
+    <h2>WAREHOUSE HEAT MAP</h2>
+    <p>Two rack faces per aisle &middot; Odd stacks left &middot; Even stacks right &middot; Click = popover &middot; Double-click = full detail</p>
+  </div>
+  <div class="mapctrl">
+    <span class="maplbl">View:</span>
+    <button class="vbtn active" id="vVEL" onclick="setMapView('vel')">Velocity (ABC)</button>
+    <button class="vbtn" id="vBOM" onclick="setMapView('bom')">BOM Family</button>
+    <button class="vbtn" id="vOCC" onclick="setMapView('occ')">Occupancy</button>
+  </div>
+  <div class="legwrap" id="legwrap"></div>
+  <div class="floorwrap">
+    <div class="dropbar">&#11015; INBOUND DROP-OFF / STAGING &#11015;</div>
+    <div class="aisleswrap" id="aisleswrap"></div>
+  </div>
+</div>
+
+<div id="uploadPanel" class="tpanel">
+  <h2 style="font-family:var(--cond);font-weight:900;font-size:18px;letter-spacing:.06em;margin-bottom:4px;">DATA UPLOADS</h2>
+  <p style="font-size:11px;color:var(--tx3);margin-bottom:20px;">Upload any report to refresh the tool. Each upload is independent.</p>
+  <div class="upgrid">
+    <div class="upcard" id="card-stock">
+      <div class="uptitle">&#128230; Physical Stock</div>
+      <div class="updesc">Updates qty on hand and refreshes velocity classification. Same format as Book3.</div>
+      <div class="updrop" id="drop-stock" ondragover="onDragOver(event,'stock')" ondragleave="onDragLeave('stock')" ondrop="onDrop(event,'stock')">
+        <input type="file" accept=".xlsx,.xls" onchange="onFileSelect(event,'stock')">
+        <div class="upico">&#128202;</div><div class="uptxt">DROP XLSX HERE OR CLICK</div><div class="uphint">Product &middot; Quantity &middot; Storage Bin</div>
+      </div>
+      <div class="upstat" id="upstat-stock"></div><div id="upstats-stock"></div><div class="upts" id="upts-stock"></div>
+    </div>
+    <div class="upcard" id="card-velocity">
+      <div class="uptitle">&#128260; Outbound Delivery Order Item</div>
+      <div class="updesc">Re-calculates ABC velocity classification by document line count.</div>
+      <div class="updrop" id="drop-velocity" ondragover="onDragOver(event,'velocity')" ondragleave="onDragLeave('velocity')" ondrop="onDrop(event,'velocity')">
+        <input type="file" accept=".xlsx,.xls" onchange="onFileSelect(event,'velocity')">
+        <div class="upico">&#128200;</div><div class="uptxt">DROP XLSX HERE OR CLICK</div><div class="uphint">Product &middot; Document &middot; GI Date</div>
+      </div>
+      <div class="upstat" id="upstat-velocity"></div><div id="upstats-velocity"></div><div class="upts" id="upts-velocity"></div>
+    </div>
+    <div class="upcard" id="card-occupancy">
+      <div class="uptitle">&#128447; Storage and Bin</div>
+      <div class="updesc">Updates occupied vs empty per bin. Key field: Empty Storage Bin (X = empty).</div>
+      <div class="updrop" id="drop-occupancy" ondragover="onDragOver(event,'occupancy')" ondragleave="onDragLeave('occupancy')" ondrop="onDrop(event,'occupancy')">
+        <input type="file" accept=".xlsx,.xls" onchange="onFileSelect(event,'occupancy')">
+        <div class="upico">&#128447;</div><div class="uptxt">DROP XLSX HERE OR CLICK</div><div class="uphint">Storage Bin &middot; Empty Storage Bin</div>
+      </div>
+      <div class="upstat" id="upstat-occupancy"></div><div id="upstats-occupancy"></div><div class="upts" id="upts-occupancy"></div>
+    </div>
+  </div>
+</div>
+
+
+<div class="map-pop" id="mapPop">
+  <button class="map-pop-close" onclick="closePop()">&#x2715;</button>
+  <div class="map-pop-sku" id="popSku"></div>
+  <div class="map-pop-bin" id="popBin"></div>
+  <div class="map-pop-desc" id="popDesc"></div>
+  <div class="map-pop-row" id="popBadges"></div>
+  <div class="map-pop-hint">Double-click to open full detail &rarr;</div>
+</div>
+<div class="tip" id="mapTip"></div>
+
+
+<script>
+const SKU_DATA = [{"sku":"4C57B00070","desc":"DC-SCM-M1110","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":1,"level":"B","color":"#3B82F6","bin":"02-01-B1","freq":14,"velocity":432,"status":"ACTIVE","qty_on_hand":4176},{"sku":"SM27A90289","desc":"MECHANICAL C2184_E1S_Latch_Ingrasys","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":2,"level":"B","color":"#3B82F6","bin":"02-02-B1","freq":13,"velocity":397,"status":"ACTIVE","qty_on_hand":571},{"sku":"SH47C12865","desc":"HEATSINK HEAT SINK","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":3,"level":"B","color":"#3B82F6","bin":"02-03-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":2448},{"sku":"SM17B38701","desc":"MECH_ASM Dummy Ruler","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":4,"level":"B","color":"#3B82F6","bin":"02-04-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":843},{"sku":"SC87B83177","desc":"CHASSIS Chassis","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":5,"level":"B","color":"#3B82F6","bin":"02-05-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":60},{"sku":"SN37B05973","desc":"NETWRK_CRD MCX565A-CDAI_C11 OCP3 M1aAVAP","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":6,"level":"B","color":"#3B82F6","bin":"02-06-B1","freq":12,"velocity":390,"status":"DEPLETED","qty_on_hand":0},{"sku":"SC57A94156","desc":"CARDPOP ,A2030,WCS,LOW PROFILE","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":7,"level":"B","color":"#3B82F6","bin":"02-07-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":688},{"sku":"SC17B38679","desc":"CABLE CBL,CSTM,204mm,S2185","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":8,"level":"B","color":"#3B82F6","bin":"02-08-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":667},{"sku":"SP57B38693","desc":"PWR_SUPPLY PSU","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":9,"level":"B","color":"#3B82F6","bin":"02-09-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":1038},{"sku":"SC17B38685","desc":"CABLE CBL,CSTM,160mm","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":10,"level":"B","color":"#3B82F6","bin":"02-10-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":1162},{"sku":"SC17B38681","desc":"CABLE CBL,CSTM,441.3mm","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":11,"level":"B","color":"#3B82F6","bin":"02-11-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":1521},{"sku":"4B27B01933","desc":"MOTHERBOARD-S2185","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":12,"level":"B","color":"#3B82F6","bin":"02-12-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":70},{"sku":"SC17B38682","desc":"CABLE CBL,CSTM,740mm","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":13,"level":"B","color":"#3B82F6","bin":"02-13-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":742},{"sku":"SC17B38684","desc":"CABLE CBL,CSTM,248mm","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":14,"level":"B","color":"#3B82F6","bin":"02-14-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":869},{"sku":"SSA7B76591","desc":"SP Intel SPR 8455C 48C/2.0G/325W M1 AR","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":15,"level":"B","color":"#3B82F6","bin":"02-15-B1","freq":12,"velocity":390,"status":"DEPLETED","qty_on_hand":0},{"sku":"SM27B38695","desc":"MECHANICAL Clip","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":16,"level":"B","color":"#3B82F6","bin":"02-16-B1","freq":12,"velocity":390,"status":"ACTIVE","qty_on_hand":1089},{"sku":"SHD7B05995","desc":"HDD WUH722020BLN607 SATA HDD M1a AVAP","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":17,"level":"B","color":"#3B82F6","bin":"02-17-B1","freq":11,"velocity":357,"status":"DEPLETED","qty_on_hand":0},{"sku":"SC17B38680","desc":"CABLE CBL,CSTM,370mm","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":18,"level":"B","color":"#3B82F6","bin":"02-18-B1","freq":10,"velocity":343,"status":"ACTIVE","qty_on_hand":1100},{"sku":"SSS7B64519","desc":"SSD KXDZFRJ97T68 XD7P E1.S 7.68T M1aAVAP","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":19,"level":"B","color":"#3B82F6","bin":"02-19-B1","freq":10,"velocity":343,"status":"DEPLETED","qty_on_hand":0},{"sku":"SB47B38697","desc":"BRACKET BRACKET","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":20,"level":"B","color":"#3B82F6","bin":"02-20-B1","freq":10,"velocity":343,"status":"ACTIVE","qty_on_hand":549},{"sku":"STA7B08587","desc":"ECAT_TLA STRCNTRL,9500-8E","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":21,"level":"B","color":"#3B82F6","bin":"02-21-B1","freq":10,"velocity":343,"status":"ACTIVE","qty_on_hand":266},{"sku":"4TA7B02107","desc":"RISER CARD-MCIO-INTRPOSE-S2185","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":22,"level":"B","color":"#3B82F6","bin":"02-22-B1","freq":10,"velocity":343,"status":"ACTIVE","qty_on_hand":3035},{"sku":"4TA7A93752","desc":"RISER CARD-E1S-INTRPOSE-S2185","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":23,"level":"B","color":"#3B82F6","bin":"02-23-B1","freq":10,"velocity":343,"status":"ACTIVE","qty_on_hand":2390},{"sku":"SC17B38687","desc":"CABLE CBL,CONN,MCIO X8- PCIE 98P","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":24,"level":"B","color":"#3B82F6","bin":"02-24-B1","freq":10,"velocity":343,"status":"ACTIVE","qty_on_hand":1354},{"sku":"SC17B05696","desc":"CABLE CBL PCB012700159-1 FANS","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":25,"level":"B","color":"#3B82F6","bin":"02-25-B1","freq":10,"velocity":326,"status":"ACTIVE","qty_on_hand":43},{"sku":"SF17B38691","desc":"FAN FAN","family_id":"A","family_name":"BOM Family A","family_subtitle":"BOM Family A \u2014 Zone A","abc_class":"A","aisle":"Aisle 02","aisle_num":2,"bay":26,"level":"B","color":"#3B82F6","bin":"02-26-B1","freq":9,"velocity":294,"status":"ACTIVE","qty_on_hand":2077},{"sku":"SC17A96530","desc":"CABLE CBL EMASSY,CABLE,FAN,FANS 0-2","family_id":"H","family_name":"BOM Family H","family_subtitle":"BOM Family H \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":1,"level":"B","color":"#EF4444","bin":"04-01-B1","freq":7,"velocity":215,"status":"ACTIVE","qty_on_hand":1319},{"sku":"SM17B87184","desc":"MECH_ASM S21A1_LP_RISER_bkt","family_id":"H","family_name":"BOM Family H","family_subtitle":"BOM Family H \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":2,"level":"B","color":"#EF4444","bin":"04-02-B1","freq":7,"velocity":215,"status":"ACTIVE","qty_on_hand":1432},{"sku":"SM17B87183","desc":"MECH_ASM S21A1_HDD_carrier","family_id":"H","family_name":"BOM Family H","family_subtitle":"BOM Family H \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":3,"level":"B","color":"#EF4444","bin":"04-03-B1","freq":7,"velocity":215,"status":"ACTIVE","qty_on_hand":4726},{"sku":"SC17A33140","desc":"CABLE 36.25in RJ45 Management Cable","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":4,"level":"B","color":"#10B981","bin":"04-04-B1","freq":12,"velocity":244,"status":"ACTIVE","qty_on_hand":664},{"sku":"SM27A33426","desc":"MECHANICAL CAT6 Snap-In Coupler","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":5,"level":"B","color":"#10B981","bin":"04-05-B1","freq":12,"velocity":244,"status":"ACTIVE","qty_on_hand":2060},{"sku":"SC17A33136","desc":"CABLE 200mm RJ45 Splitter Cable","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":6,"level":"B","color":"#10B981","bin":"04-06-B1","freq":11,"velocity":233,"status":"ACTIVE","qty_on_hand":542},{"sku":"SM27B41345","desc":"MECHANICAL 1U Airflow Blocker","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":7,"level":"B","color":"#10B981","bin":"04-07-B1","freq":11,"velocity":233,"status":"ACTIVE","qty_on_hand":3926},{"sku":"SM17A33144","desc":"MECH_ASM E2010 48U Rack Asm","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":8,"level":"B","color":"#10B981","bin":"04-08-B1","freq":11,"velocity":233,"status":"ACTIVE","qty_on_hand":107},{"sku":"SC17A53371","desc":"CABLE 1524mm RJ45 Management Cable","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":9,"level":"B","color":"#10B981","bin":"04-09-B1","freq":10,"velocity":208,"status":"ACTIVE","qty_on_hand":162},{"sku":"SSG7B97435","desc":"SWITCH 1G Mgmt Switch, M1011427-002, MX","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":10,"level":"B","color":"#10B981","bin":"04-10-B1","freq":10,"velocity":208,"status":"ACTIVE","qty_on_hand":87},{"sku":"SC17A83237","desc":"CABLE A 1143mm RJ45 Mgmt Cable","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":11,"level":"B","color":"#10B981","bin":"04-11-B1","freq":10,"velocity":202,"status":"ACTIVE","qty_on_hand":160},{"sku":"SC17B38677","desc":"CABLE CBL, DAC, 1.5M AMP 100G 30A","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":12,"level":"B","color":"#10B981","bin":"04-12-B1","freq":9,"velocity":197,"status":"ACTIVE","qty_on_hand":428},{"sku":"SC17B38678","desc":"CABLE CBL, DAC, 1.0M AMP 100G 30A","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":13,"level":"B","color":"#10B981","bin":"04-13-B1","freq":9,"velocity":197,"status":"ACTIVE","qty_on_hand":427},{"sku":"SC17B38686","desc":"CABLE CBL, DAC, 2.0M AMP 100G 30A","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":14,"level":"B","color":"#10B981","bin":"04-14-B1","freq":9,"velocity":197,"status":"ACTIVE","qty_on_hand":292},{"sku":"SM27B81463","desc":"MECHANICAL RAIL,SLIDE,1U,FRICTION,FULL","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":15,"level":"B","color":"#10B981","bin":"04-15-B1","freq":9,"velocity":197,"status":"ACTIVE","qty_on_hand":985},{"sku":"SM17A65427","desc":"MECH_ASM J2010 JBOD Rail Kit","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":16,"level":"B","color":"#10B981","bin":"04-16-B1","freq":9,"velocity":197,"status":"ACTIVE","qty_on_hand":769},{"sku":"SC17A98077","desc":"CABLE FIT 1.5m Relay Cable, ROW, M1W","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":17,"level":"B","color":"#10B981","bin":"04-17-B1","freq":9,"velocity":191,"status":"ACTIVE","qty_on_hand":930},{"sku":"SB47A76905","desc":"BRACKET PMDU Alignment, Slide","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":18,"level":"B","color":"#10B981","bin":"04-18-B1","freq":9,"velocity":191,"status":"ACTIVE","qty_on_hand":1166},{"sku":"SC17A33133","desc":"CABLE 12ft Management Cable","family_id":"B","family_name":"BOM Family B","family_subtitle":"BOM Family B \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":19,"level":"B","color":"#10B981","bin":"04-19-B1","freq":9,"velocity":187,"status":"ACTIVE","qty_on_hand":202},{"sku":"SC17B05695","desc":"CABLE CBL PCB012700160-1 FANS 0-2","family_id":"F","family_name":"BOM Family F","family_subtitle":"BOM Family F \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":20,"level":"B","color":"#06B6D4","bin":"04-20-B1","freq":5,"velocity":175,"status":"ACTIVE","qty_on_hand":525},{"sku":"SB47B38696","desc":"BRACKET BRACKET","family_id":"F","family_name":"BOM Family F","family_subtitle":"BOM Family F \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":21,"level":"B","color":"#06B6D4","bin":"04-21-B1","freq":5,"velocity":175,"status":"ACTIVE","qty_on_hand":464},{"sku":"SB47B38699","desc":"BRACKET M Assembly","family_id":"F","family_name":"BOM Family F","family_subtitle":"BOM Family F \u2014 Zone B","abc_class":"B","aisle":"Aisle 04","aisle_num":4,"bay":22,"level":"B","color":"#06B6D4","bin":"04-22-B1","freq":5,"velocity":175,"status":"ACTIVE","qty_on_hand":525},{"sku":"SP57B96187","desc":"PWR_SUPPLY Delta P2012 2100W Non-LES PSU","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":1,"level":"B","color":"#F59E0B","bin":"09-01-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":1102},{"sku":"SSA7B97701","desc":"SP Intel EMR 8573C 52C/2.3G/385W M1 AR","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":2,"level":"B","color":"#F59E0B","bin":"09-02-B1","freq":3,"velocity":92,"status":"DEPLETED","qty_on_hand":0},{"sku":"SSS7B75767","desc":"SSD HFS1T9GEJWX132N 1.92T E1.S M1aAVAP","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":3,"level":"B","color":"#F59E0B","bin":"09-03-B1","freq":3,"velocity":92,"status":"DEPLETED","qty_on_hand":0},{"sku":"SM17B82945","desc":"MECH_ASM C2184-OCP-DUMMY-ASSY-RC12","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":4,"level":"B","color":"#F59E0B","bin":"09-04-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":3592},{"sku":"SC17A98754","desc":"CABLE Fornt E1.S Intrusion Switch Cable","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":5,"level":"B","color":"#F59E0B","bin":"09-05-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":880},{"sku":"SC17B22925","desc":"CABLE DR FAN Cable","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":6,"level":"B","color":"#F59E0B","bin":"09-06-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":1180},{"sku":"4C57A90186","desc":"RISER CARD-GP-C2184","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":7,"level":"B","color":"#F59E0B","bin":"09-07-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":3166},{"sku":"SM27B82944","desc":"MECHANICAL E1.S-DUMMY-NC50RT","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":8,"level":"B","color":"#F59E0B","bin":"09-08-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":560},{"sku":"SSS7B64320","desc":"SSD HFS960GDJ0X132N 960G M.2 M1aAVAP","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":9,"level":"B","color":"#F59E0B","bin":"09-09-B1","freq":3,"velocity":92,"status":"DEPLETED","qty_on_hand":0},{"sku":"STA7B69903","desc":"ECAT_TLA Glacier Peak-PVT_M1262026-002","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":10,"level":"B","color":"#F59E0B","bin":"09-10-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":37},{"sku":"4B27B00072","desc":"MOTHERBOARD-C2184","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":11,"level":"B","color":"#F59E0B","bin":"09-11-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":934},{"sku":"SM27A90255","desc":"MECHANICAL C2184-PCIE-LP-DUMMY","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":12,"level":"B","color":"#F59E0B","bin":"09-12-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":2010},{"sku":"SM27B24839","desc":"MECHANICAL LGA4677 Carrier","family_id":"C","family_name":"BOM Family C","family_subtitle":"BOM Family C \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":13,"level":"B","color":"#F59E0B","bin":"09-13-B1","freq":3,"velocity":92,"status":"ACTIVE","qty_on_hand":233},{"sku":"SC17A95197","desc":"CABLE MB Power and Signal Cable","family_id":"E","family_name":"BOM Family E","family_subtitle":"BOM Family E \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":14,"level":"B","color":"#EC4899","bin":"09-14-B1","freq":2,"velocity":72,"status":"ACTIVE","qty_on_hand":40},{"sku":"SM17C00835","desc":"MECH_ASM C2184-top-level-SGC400-case3","family_id":"E","family_name":"BOM Family E","family_subtitle":"BOM Family E \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":15,"level":"B","color":"#EC4899","bin":"09-15-B1","freq":2,"velocity":72,"status":"ACTIVE","qty_on_hand":911},{"sku":"SH47B39011","desc":"HEATSINK CPU_RHS","family_id":"E","family_name":"BOM Family E","family_subtitle":"BOM Family E \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":16,"level":"B","color":"#EC4899","bin":"09-16-B1","freq":2,"velocity":72,"status":"ACTIVE","qty_on_hand":900},{"sku":"SF17B20789","desc":"FAN System_4056","family_id":"E","family_name":"BOM Family E","family_subtitle":"BOM Family E \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":17,"level":"B","color":"#EC4899","bin":"09-17-B1","freq":2,"velocity":72,"status":"ACTIVE","qty_on_hand":24},{"sku":"SB47B46098","desc":"BRACKET Cable Manager Bracket, Horiz","family_id":"D","family_name":"BOM Family D","family_subtitle":"BOM Family D \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":18,"level":"B","color":"#8B5CF6","bin":"09-18-B1","freq":3,"velocity":64,"status":"ACTIVE","qty_on_hand":110},{"sku":"SM17B26002","desc":"MECH_ASM C2184_SLIDE_ RAIL","family_id":"D","family_name":"BOM Family D","family_subtitle":"BOM Family D \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":19,"level":"B","color":"#8B5CF6","bin":"09-19-B1","freq":3,"velocity":64,"status":"ACTIVE","qty_on_hand":2135},{"sku":"0000001KM810","desc":"LATCH Mini-PDU Strain Relief","family_id":"D","family_name":"BOM Family D","family_subtitle":"BOM Family D \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":20,"level":"B","color":"#8B5CF6","bin":"09-20-B1","freq":3,"velocity":64,"status":"DEPLETED","qty_on_hand":0},{"sku":"SSG7B28176","desc":"SWITCH Nokia 7215 Switch, PSI","family_id":"D","family_name":"BOM Family D","family_subtitle":"BOM Family D \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":21,"level":"B","color":"#8B5CF6","bin":"09-21-B1","freq":3,"velocity":64,"status":"ACTIVE","qty_on_hand":1},{"sku":"SC87C22450","desc":"CHASSIS OCS J2011 JBOD L6 ,TI BP,FLEX PS","family_id":"G","family_name":"BOM Family G","family_subtitle":"BOM Family G \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":22,"level":"B","color":"#F97316","bin":"09-22-B1","freq":10,"velocity":62,"status":"ACTIVE","qty_on_hand":768},{"sku":"SHD7B71110","desc":"HDD ST24000NM010H 24T 3.5 M1aAVAP","family_id":"G","family_name":"BOM Family G","family_subtitle":"BOM Family G \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":23,"level":"B","color":"#F97316","bin":"09-23-B1","freq":10,"velocity":62,"status":"DEPLETED","qty_on_hand":0},{"sku":"SM27A73738","desc":"MECHANICAL J2010 3.5\" HDD Tray","family_id":"G","family_name":"BOM Family G","family_subtitle":"BOM Family G \u2014 Zone C","abc_class":"C","aisle":"Aisle 09","aisle_num":9,"bay":24,"level":"B","color":"#F97316","bin":"09-24-B1","freq":10,"velocity":62,"status":"ACTIVE","qty_on_hand":55053},{"sku":"0000012J5288","desc":"MECHANICAL M6 CAGED NUTS","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 10","aisle_num":10,"bay":25,"level":"B","color":"#374151","bin":"10-25-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":5000},{"sku":"40K5679","desc":"ECO e1350 .6 Meter Blue Ethernet Cable","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 10","aisle_num":10,"bay":26,"level":"B","color":"#374151","bin":"10-26-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":10},{"sku":"4B27A90078","desc":"C2184 MP MB (rework) PC OPT-GUAD","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 10","aisle_num":10,"bay":27,"level":"B","color":"#374151","bin":"10-27-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":3},{"sku":"4B27A90816","desc":"MOTHERBOARD-C2184","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 10","aisle_num":10,"bay":28,"level":"B","color":"#374151","bin":"10-28-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":112},{"sku":"4B27B04147","desc":"MOTHERBOARD-S2185","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":1,"level":"B","color":"#374151","bin":"11-01-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2130},{"sku":"SB27C04823","desc":"BDPLANAR S2185 MB","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":2,"level":"B","color":"#374151","bin":"11-02-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":100},{"sku":"SB47C06838","desc":"BRACKET S21A1_HBA_Bracket","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":3,"level":"B","color":"#374151","bin":"11-03-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":4224},{"sku":"SC17A95200","desc":"CABLE Front Intrusion Switch Cable","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":4,"level":"B","color":"#374151","bin":"11-04-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":24},{"sku":"SC17B00240","desc":"CABLE 2.0m 100G QSFP28 Cable","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":5,"level":"B","color":"#374151","bin":"11-05-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":1368},{"sku":"SC17C05877","desc":"CABLE CBL,PWR,290mm,12V POWER CABLE","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":6,"level":"B","color":"#374151","bin":"11-06-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":191},{"sku":"SC17C26161","desc":"CABLE CBL,CSTM,204mm,S2185","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":7,"level":"B","color":"#374151","bin":"11-07-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":1200},{"sku":"SC17C26166","desc":"CABLE CBL,CSTM,740mm","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":8,"level":"B","color":"#374151","bin":"11-08-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":600},{"sku":"SC17C26167","desc":"CABLE CBL,CSTM,248mm","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":9,"level":"B","color":"#374151","bin":"11-09-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":600},{"sku":"SC17C26168","desc":"CABLE CBL,CSTM,160mm","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":10,"level":"B","color":"#374151","bin":"11-10-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":700},{"sku":"SC87C14290","desc":"CHASSIS Chassis,AVC","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":11,"level":"B","color":"#374151","bin":"11-11-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2052},{"sku":"SM17B43804","desc":"MECH_ASM RACK ENHANCED BRACKET","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":12,"level":"B","color":"#374151","bin":"11-12-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":4},{"sku":"SM17B76416","desc":"MECH_ASM BONDI PSU CAGE RIGHT","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":13,"level":"B","color":"#374151","bin":"11-13-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2},{"sku":"SM17B76525","desc":"MECH_ASM Chassis middle rear filler","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":14,"level":"B","color":"#374151","bin":"11-14-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2},{"sku":"SM17B86672","desc":"MECH_ASM REAR IO MODULE FILLER","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":15,"level":"B","color":"#374151","bin":"11-15-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":4},{"sku":"SM17C05426","desc":"MECH_ASM BUSBAR LEAK COVER","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":16,"level":"B","color":"#374151","bin":"11-16-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2},{"sku":"SM17C06015","desc":"MECH_ASM Compu_Tray_Slide_Rail_Pair_G2","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":17,"level":"B","color":"#374151","bin":"11-17-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":36},{"sku":"SM17C17909","desc":"MECH_ASM M1_E1S_dummy_ruler_w/gasket","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":18,"level":"B","color":"#374151","bin":"11-18-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":3456},{"sku":"SM27A93018","desc":"MECHANICAL C2184_E1S_Latch_Ingrasys","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":19,"level":"B","color":"#374151","bin":"11-19-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":1},{"sku":"SM27B24842","desc":"MECHANICAL LGA4677 Carrier","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":20,"level":"B","color":"#374151","bin":"11-20-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2000},{"sku":"SM27B38700","desc":"MECHANICAL Screw, M3x4MM, T10, Pan Wash","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":21,"level":"B","color":"#374151","bin":"11-21-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":101205},{"sku":"SM27B82943","desc":"MECHANICAL C2184-RISER1-DUMMY-WVT-RC12","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":22,"level":"B","color":"#374151","bin":"11-22-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":70},{"sku":"SP57B91310","desc":"PWR_SUPPLY PSU,P2012,2100W,WITH MCU","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":23,"level":"B","color":"#374151","bin":"11-23-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":5},{"sku":"SSA7C00607","desc":"SP NVIDIA C2 Module SKU200 480G EDA","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":24,"level":"B","color":"#374151","bin":"11-24-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":19},{"sku":"SSG7B28177","desc":"SWITCH 1G Mgmt Switch-M1, MX","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":25,"level":"B","color":"#374151","bin":"11-25-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":3},{"sku":"STA7B44616","desc":"ECAT_TLA Side Band Interposer","family_id":"SLOW","family_name":"Slow Mover","family_subtitle":"Slow Mover","abc_class":"C","aisle":"Aisle 11","aisle_num":11,"bay":26,"level":"B","color":"#374151","bin":"11-26-B1","freq":0,"velocity":0,"status":"SLOW_MOVER","qty_on_hand":2},{"sku":"0000000D1817","desc":"LABEL blank label","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 11","aisle_num":11,"bay":27,"level":"B","color":"#92400E","bin":"11-27-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":10000},{"sku":"0000000D1819","desc":"LABEL Power P2P Lbl","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 11","aisle_num":11,"bay":28,"level":"B","color":"#92400E","bin":"11-28-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":13500},{"sku":"0000001DC058","desc":"TAPE PKG Hand Tape","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":1,"level":"B","color":"#92400E","bin":"12-01-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":63},{"sku":"0000001GV359","desc":"LABEL MSFT Asset Tag Label","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":2,"level":"B","color":"#92400E","bin":"12-02-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1895},{"sku":"0000001GV365","desc":"LABEL BOM Tag Label","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":3,"level":"B","color":"#92400E","bin":"12-03-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":2000},{"sku":"0000001R3747","desc":"PACKAGING APPLIANCE TAPE","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":4,"level":"B","color":"#92400E","bin":"12-04-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":2},{"sku":"0000012J5289","desc":"SCREW M6 HEX HEAD","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":5,"level":"B","color":"#92400E","bin":"12-05-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1000},{"sku":"0000037L0511","desc":"PACKAGING CORRUGATE CLIP","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":6,"level":"B","color":"#92400E","bin":"12-06-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1000},{"sku":"0000044V4664","desc":"LABEL SYS LBL-RIBBON","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":7,"level":"B","color":"#92400E","bin":"12-07-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":5500},{"sku":"0000051H9502","desc":"ACCKIT BLACK - 14 IN","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":8,"level":"B","color":"#92400E","bin":"12-08-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":4500},{"sku":"0000081Y7879","desc":"LABEL Mfg Proc Lbl","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":9,"level":"B","color":"#92400E","bin":"12-09-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":255818},{"sku":"SL17A04173","desc":"LABEL ShockWatch2 - 15G","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":10,"level":"B","color":"#92400E","bin":"12-10-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1092},{"sku":"SL17A30792","desc":"LABEL SYS LABEL, BLACK","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":11,"level":"B","color":"#92400E","bin":"12-11-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":20000},{"sku":"SL17A48971","desc":"LABEL OCS6100 Rack Blank MSPN/SN Label","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":12,"level":"B","color":"#92400E","bin":"12-12-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1000},{"sku":"SL17A92490","desc":"LABEL MTY Server PKG Label","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":13,"level":"B","color":"#92400E","bin":"12-13-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":4187},{"sku":"SL17B42541","desc":"LABEL White Blank label 41x30mm","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":14,"level":"B","color":"#92400E","bin":"12-14-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":20925},{"sku":"SL17B74638","desc":"LABEL Tilt Watch Plus Label","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":15,"level":"B","color":"#92400E","bin":"12-15-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1346},{"sku":"SL17B83865","desc":"LABEL LVR recertified label v2","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":16,"level":"B","color":"#92400E","bin":"12-16-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":100000},{"sku":"SL17C07644","desc":"LABEL LVR recertified label-small","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":17,"level":"B","color":"#92400E","bin":"12-17-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":100000},{"sku":"SP17A35626","desc":"PACKAGING 48U Rack PE BAG","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":18,"level":"B","color":"#92400E","bin":"12-18-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":500},{"sku":"SP17A35628","desc":"PACKAGING Label, Professional Movers","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":19,"level":"B","color":"#92400E","bin":"12-19-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":200},{"sku":"SP17A66161","desc":"PACKAGING OCS 1U Node PE Bag","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":20,"level":"B","color":"#92400E","bin":"12-20-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":1000},{"sku":"SS17A93085","desc":"SCREW C2184_SCREW_OBS_M1131291-001","family_id":"CONS","family_name":"Consumables","family_subtitle":"Consumables","abc_class":"CONS","aisle":"Aisle 12","aisle_num":12,"bay":21,"level":"B","color":"#92400E","bin":"12-21-B1","freq":0,"velocity":0,"status":"CONSUMABLE","qty_on_hand":77096},{"sku":"SM37B75603","desc":"MEMORY HMCG94AGBRA 64G 2RX4 5600 M1aAVAP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"B","aisle":"Aisle 03","aisle_num":3,"bay":1,"level":"B","color":"#6B7280","bin":"03-01-B1","freq":8,"velocity":250,"status":"DEPLETED","qty_on_hand":0},{"sku":"SSS7B64511","desc":"SSD KXDZFRJ91T92 XD7P E1.S 1.92T M1aAVAP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"B","aisle":"Aisle 03","aisle_num":3,"bay":2,"level":"B","color":"#6B7280","bin":"03-02-B1","freq":7,"velocity":240,"status":"ACTIVE","qty_on_hand":500},{"sku":"SM17C06771","desc":"MECH_ASM S21A1_HBA_RISER_bkt_EC","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"B","aisle":"Aisle 03","aisle_num":3,"bay":3,"level":"B","color":"#6B7280","bin":"03-03-B1","freq":5,"velocity":183,"status":"ACTIVE","qty_on_hand":12},{"sku":"SM37C06564","desc":"MEMORY MTC40F2046S1RC56BD2 64G M1aAVAP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"B","aisle":"Aisle 03","aisle_num":3,"bay":4,"level":"B","color":"#6B7280","bin":"03-04-B1","freq":5,"velocity":179,"status":"DEPLETED","qty_on_hand":0},{"sku":"SC17A83239","desc":"CABLE A 838mm RJ45 Mgmt Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"B","aisle":"Aisle 03","aisle_num":3,"bay":5,"level":"B","color":"#6B7280","bin":"03-05-B1","freq":8,"velocity":160,"status":"ACTIVE","qty_on_hand":35},{"sku":"SM17C21514","desc":"MECH_ASM S21A1_HBA_RISER_bkt_EC_AVC","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"B","aisle":"Aisle 03","aisle_num":3,"bay":6,"level":"B","color":"#6B7280","bin":"03-06-B1","freq":5,"velocity":160,"status":"ACTIVE","qty_on_hand":1033},{"sku":"SC17A83235","desc":"CABLE A 1448mm RJ45 Mgmt Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":7,"level":"B","color":"#6B7280","bin":"03-07-B1","freq":7,"velocity":145,"status":"ACTIVE","qty_on_hand":50},{"sku":"SPU7C19731","desc":"PDU 48U Vertical PMDU w/ Mylar, I-MX","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":8,"level":"B","color":"#6B7280","bin":"03-08-B1","freq":7,"velocity":142,"status":"ACTIVE","qty_on_hand":106},{"sku":"SC17A83236","desc":"CABLE A 1295mm RJ45 Mgmt Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":9,"level":"B","color":"#6B7280","bin":"03-09-B1","freq":7,"velocity":138,"status":"ACTIVE","qty_on_hand":90},{"sku":"SSG7A65533","desc":"SWITCH Mellanox MSN2700 TOR PSI","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":10,"level":"B","color":"#6B7280","bin":"03-10-B1","freq":6,"velocity":133,"status":"ACTIVE","qty_on_hand":44},{"sku":"SC17A83242","desc":"CABLE A 3660mm RJ45 Mgmt Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":11,"level":"B","color":"#6B7280","bin":"03-11-B1","freq":5,"velocity":107,"status":"ACTIVE","qty_on_hand":3},{"sku":"SC17A33138","desc":"CABLE 48.25in RJ45 Management Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":12,"level":"B","color":"#6B7280","bin":"03-12-B1","freq":5,"velocity":106,"status":"ACTIVE","qty_on_hand":457},{"sku":"SSS7B00300","desc":"SSD MZCLO1T9HCJR-00AMZ E1.S M1a AVAP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":13,"level":"B","color":"#6B7280","bin":"03-13-B1","freq":3,"velocity":97,"status":"DEPLETED","qty_on_hand":0},{"sku":"SF17C17409","desc":"FAN FAN,13.2VDC,DUAL ROTOR,40X56, AVC VT","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":14,"level":"B","color":"#6B7280","bin":"03-14-B1","freq":3,"velocity":96,"status":"ACTIVE","qty_on_hand":4027},{"sku":"SPU7B79251","desc":"PDU 48U Vertical PMDU w/ Mylar-I","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":15,"level":"B","color":"#6B7280","bin":"03-15-B1","freq":4,"velocity":91,"status":"ACTIVE","qty_on_hand":64},{"sku":"SC17A33141","desc":"CABLE 24.75in RJ45 Management Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":16,"level":"B","color":"#6B7280","bin":"03-16-B1","freq":4,"velocity":84,"status":"ACTIVE","qty_on_hand":700},{"sku":"SC17A42053","desc":"CABLE 1.5m 100G DAC QSFP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":17,"level":"B","color":"#6B7280","bin":"03-17-B1","freq":5,"velocity":77,"status":"ACTIVE","qty_on_hand":1800},{"sku":"SSG7A97218","desc":"SWITCH Arista 7050CX3 TOR Switch","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":18,"level":"B","color":"#6B7280","bin":"03-18-B1","freq":5,"velocity":77,"status":"ACTIVE","qty_on_hand":27},{"sku":"SM37B92028","desc":"MEMORY S M321R8GA0PB0-CWM 64G M1aAVAP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":19,"level":"B","color":"#6B7280","bin":"03-19-B1","freq":2,"velocity":64,"status":"DEPLETED","qty_on_hand":0},{"sku":"SC17A96529","desc":"CABLE CBL EMASSY,CABLE,FAN,FANS","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":20,"level":"B","color":"#6B7280","bin":"03-20-B1","freq":2,"velocity":64,"status":"ACTIVE","qty_on_hand":1212},{"sku":"SSG7C20433","desc":"SWITCH Mellanox MSN2700 Switch","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":21,"level":"B","color":"#6B7280","bin":"03-21-B1","freq":3,"velocity":64,"status":"ACTIVE","qty_on_hand":109},{"sku":"SC17A33137","desc":"CABLE 48.75in RJ45 Management Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":22,"level":"B","color":"#6B7280","bin":"03-22-B1","freq":3,"velocity":63,"status":"ACTIVE","qty_on_hand":322},{"sku":"SL27A94164","desc":"LATCH MASSY,LATCH,EDSFF,15 MM - E1.S","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":23,"level":"B","color":"#6B7280","bin":"03-23-B1","freq":2,"velocity":60,"status":"ACTIVE","qty_on_hand":82},{"sku":"SC17A33139","desc":"CABLE 36.75in RJ45 Management Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":24,"level":"B","color":"#6B7280","bin":"03-24-B1","freq":2,"velocity":42,"status":"ACTIVE","qty_on_hand":293},{"sku":"SB47B26018","desc":"BRACKET C2184_PMDU_ALIGNMENT_BRACKET","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":25,"level":"B","color":"#6B7280","bin":"03-25-B1","freq":2,"velocity":42,"status":"ACTIVE","qty_on_hand":46},{"sku":"SF17C04470","desc":"FAN MR630X_v3_4056_AVC-VNM","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":26,"level":"B","color":"#6B7280","bin":"03-26-B1","freq":2,"velocity":42,"status":"ACTIVE","qty_on_hand":1835},{"sku":"SC17A97750","desc":"CABLE HAR 1.5m Relay Cable, ROW, M1W","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":27,"level":"B","color":"#6B7280","bin":"03-27-B1","freq":2,"velocity":42,"status":"ACTIVE","qty_on_hand":102},{"sku":"SL27A17004","desc":"LATCH C2184_E1S_Latch","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 03 (adjacent to Fam A)","abc_class":"C","aisle":"Aisle 03","aisle_num":3,"bay":28,"level":"B","color":"#6B7280","bin":"03-28-B1","freq":1,"velocity":33,"status":"ACTIVE","qty_on_hand":6},{"sku":"SL27B34524","desc":"LATCH C2184_E1S_Latch-SIT (trimming)","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 06 (overflow)","abc_class":"C","aisle":"Aisle 06","aisle_num":6,"bay":1,"level":"B","color":"#6B7280","bin":"06-01-B1","freq":1,"velocity":33,"status":"ACTIVE","qty_on_hand":2440},{"sku":"SHD7B32532","desc":"HDD ST20000NM016D 20T 3.5 SATA M1a AVAP","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 06 (overflow)","abc_class":"C","aisle":"Aisle 06","aisle_num":6,"bay":2,"level":"B","color":"#6B7280","bin":"06-02-B1","freq":1,"velocity":33,"status":"DEPLETED","qty_on_hand":0},{"sku":"4B27A90077","desc":"MOTHERBOARD-C2184","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 06 (overflow)","abc_class":"C","aisle":"Aisle 06","aisle_num":6,"bay":3,"level":"B","color":"#6B7280","bin":"06-03-B1","freq":1,"velocity":22,"status":"ACTIVE","qty_on_hand":3},{"sku":"SC17A69588","desc":"CABLE MB Power and Signal Cable","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 06 (overflow)","abc_class":"C","aisle":"Aisle 06","aisle_num":6,"bay":4,"level":"B","color":"#6B7280","bin":"06-04-B1","freq":1,"velocity":20,"status":"ACTIVE","qty_on_hand":860},{"sku":"SH47C13792","desc":"HEATSINK CPU_RHS, CM-VNM","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 06 (overflow)","abc_class":"C","aisle":"Aisle 06","aisle_num":6,"bay":5,"level":"B","color":"#6B7280","bin":"06-05-B1","freq":1,"velocity":20,"status":"ACTIVE","qty_on_hand":49},{"sku":"SM17C01964","desc":"MECH_ASM C2184-top-level-SGC400-case3WT","family_id":"Z","family_name":"Standalone","family_subtitle":"Low Velocity / Spot \u2014 Aisle 06 (overflow)","abc_class":"C","aisle":"Aisle 06","aisle_num":6,"bay":6,"level":"B","color":"#6B7280","bin":"06-06-B1","freq":1,"velocity":20,"status":"ACTIVE","qty_on_hand":50}];
+const BAY_SKU_MAP = {"02-01":"4C57B00070","02-02":"SM27A90289","02-03":"SH47C12865","02-04":"SM17B38701","02-05":"SC87B83177","02-06":"SN37B05973","02-07":"SC57A94156","02-08":"SC17B38679","02-09":"SP57B38693","02-10":"SC17B38685","02-11":"SC17B38681","02-12":"4B27B01933","02-13":"SC17B38682","02-14":"SC17B38684","02-15":"SSA7B76591","02-16":"SM27B38695","02-17":"SHD7B05995","02-18":"SC17B38680","02-19":"SSS7B64519","02-20":"SB47B38697","02-21":"STA7B08587","02-22":"4TA7B02107","02-23":"4TA7A93752","02-24":"SC17B38687","02-25":"SC17B05696","02-26":"SF17B38691","04-01":"SC17A96530","04-02":"SM17B87184","04-03":"SM17B87183","04-04":"SC17A33140","04-05":"SM27A33426","04-06":"SC17A33136","04-07":"SM27B41345","04-08":"SM17A33144","04-09":"SC17A53371","04-10":"SSG7B97435","04-11":"SC17A83237","04-12":"SC17B38677","04-13":"SC17B38678","04-14":"SC17B38686","04-15":"SM27B81463","04-16":"SM17A65427","04-17":"SC17A98077","04-18":"SB47A76905","04-19":"SC17A33133","04-20":"SC17B05695","04-21":"SB47B38696","04-22":"SB47B38699","09-01":"SP57B96187","09-02":"SSA7B97701","09-03":"SSS7B75767","09-04":"SM17B82945","09-05":"SC17A98754","09-06":"SC17B22925","09-07":"4C57A90186","09-08":"SM27B82944","09-09":"SSS7B64320","09-10":"STA7B69903","09-11":"4B27B00072","09-12":"SM27A90255","09-13":"SM27B24839","09-14":"SC17A95197","09-15":"SM17C00835","09-16":"SH47B39011","09-17":"SF17B20789","09-18":"SB47B46098","09-19":"SM17B26002","09-20":"0000001KM810","09-21":"SSG7B28176","09-22":"SC87C22450","09-23":"SHD7B71110","09-24":"SM27A73738","10-25":"0000012J5288","10-26":"40K5679","10-27":"4B27A90078","10-28":"4B27A90816","11-01":"4B27B04147","11-02":"SB27C04823","11-03":"SB47C06838","11-04":"SC17A95200","11-05":"SC17B00240","11-06":"SC17C05877","11-07":"SC17C26161","11-08":"SC17C26166","11-09":"SC17C26167","11-10":"SC17C26168","11-11":"SC87C14290","11-12":"SM17B43804","11-13":"SM17B76416","11-14":"SM17B76525","11-15":"SM17B86672","11-16":"SM17C05426","11-17":"SM17C06015","11-18":"SM17C17909","11-19":"SM27A93018","11-20":"SM27B24842","11-21":"SM27B38700","11-22":"SM27B82943","11-23":"SP57B91310","11-24":"SSA7C00607","11-25":"SSG7B28177","11-26":"STA7B44616","11-27":"0000000D1817","11-28":"0000000D1819","12-01":"0000001DC058","12-02":"0000001GV359","12-03":"0000001GV365","12-04":"0000001R3747","12-05":"0000012J5289","12-06":"0000037L0511","12-07":"0000044V4664","12-08":"0000051H9502","12-09":"0000081Y7879","12-10":"SL17A04173","12-11":"SL17A30792","12-12":"SL17A48971","12-13":"SL17A92490","12-14":"SL17B42541","12-15":"SL17B74638","12-16":"SL17B83865","12-17":"SL17C07644","12-18":"SP17A35626","12-19":"SP17A35628","12-20":"SP17A66161","12-21":"SS17A93085","03-01":"SM37B75603","03-02":"SSS7B64511","03-03":"SM17C06771","03-04":"SM37C06564","03-05":"SC17A83239","03-06":"SM17C21514","03-07":"SC17A83235","03-08":"SPU7C19731","03-09":"SC17A83236","03-10":"SSG7A65533","03-11":"SC17A83242","03-12":"SC17A33138","03-13":"SSS7B00300","03-14":"SF17C17409","03-15":"SPU7B79251","03-16":"SC17A33141","03-17":"SC17A42053","03-18":"SSG7A97218","03-19":"SM37B92028","03-20":"SC17A96529","03-21":"SSG7C20433","03-22":"SC17A33137","03-23":"SL27A94164","03-24":"SC17A33139","03-25":"SB47B26018","03-26":"SF17C04470","03-27":"SC17A97750","03-28":"SL27A17004","06-01":"SL27B34524","06-02":"SHD7B32532","06-03":"4B27A90077","06-04":"SC17A69588","06-05":"SH47C13792","06-06":"SM17C01964"};
+
+const AISLE_BAYS = {"1":[2,4,6,8,10,12,14,16,18,20,22,24,26,28]};
+for(let a=2;a<=34;a++) AISLE_BAYS[String(a)]=[...Array(28)].map((_,i)=>i+1);
+const AISLE_LEVELS = {};
+for(let a=1;a<=34;a++) AISLE_LEVELS[String(a)]=[7,8].includes(a)?['A','B','C','D','E','F','G']:['A','B','C','D','E'];
+const AISLE_POS = {7:[1,2,3],8:[1,2,3]};
+const S04 = new Set([7,8]);
+function isS04(a){return S04.has(parseInt(a));}
+
+// Velocity label map
+const VEL_LABEL = {A:'FAST',B:'MEDIUM',C:'SLOW',CONS:'CONSUMABLE'};
+const VEL_COLOR = {FAST:'#00e676',MEDIUM:'#00d4ff',SLOW:'#ffab00',CONSUMABLE:'#d97706'};
+const VEL_BG    = {FAST:'rgba(0,230,118,.18)',MEDIUM:'rgba(0,212,255,.15)',SLOW:'rgba(255,171,0,.15)',CONSUMABLE:'rgba(217,119,6,.15)'};
+const FAM_COLOR = {A:'#3B82F6',B:'#10B981',C:'#F59E0B',D:'#8B5CF6',E:'#EC4899',F:'#06B6D4',G:'#F97316',H:'#EF4444',Z:'#6B7280',SLOW:'#374151',CONS:'#92400E'};
+
+function velLabel(d){ return VEL_LABEL[d.abc_class]||'SLOW'; }
+function velColor(d){ return VEL_COLOR[velLabel(d)]||'#ffab00'; }
+function velBg(d)   { return VEL_BG[velLabel(d)]||'rgba(255,171,0,.15)'; }
+
+let SKU_DATA_LIVE = JSON.parse(JSON.stringify(SKU_DATA));
+let occData = {};
+let searchMode='sku', curFilter='all', curVel='all';
+let selSku=null, mapView='vel', mapBuilt=false;
+
+function rebuildIdx(){
+  window.skuIdx={}; window.famMap={}; window.baySkuIdx={};
+  SKU_DATA_LIVE.forEach(d=>{
+    skuIdx[d.sku]=d;
+    if(!famMap[d.family_id])famMap[d.family_id]=[];
+    famMap[d.family_id].push(d);
+    const bk=d.aisle_num.toString().padStart(2,'0')+'-'+d.bay.toString().padStart(2,'0');
+    baySkuIdx[bk]=d.sku;
+  });
+}
+rebuildIdx();
+
+setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour12:false}),1000);
+document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour12:false});
+
+function switchTab(t){
+  document.querySelectorAll('.htab').forEach(b=>b.classList.toggle('active',b.textContent.toLowerCase().includes(t==='lookup'?'sku':t==='map'?'heat':'data')));
+  document.querySelectorAll('.tpanel').forEach(p=>p.classList.toggle('active',p.id===t+'Panel'));
+  if(t==='map')buildMap();
+}
+
+function setMode(m){
+  searchMode=m;
+  document.getElementById('modeSku').classList.toggle('active',m==='sku');
+  document.getElementById('modeBin').classList.toggle('active',m==='bin');
+  document.getElementById('skuFilters').style.display=m==='sku'?'block':'none';
+  const i=document.getElementById('searchInput');
+  i.value='';
+  i.placeholder=m==='sku'?'Scan barcode or type SKU / description...':'Type bin e.g. 05-14-C2 or stack e.g. 05-14';
+  document.getElementById('rmeta').innerHTML='';
+  document.getElementById('skuList').innerHTML='';
+  document.getElementById('emptyState').style.display='flex';
+  document.getElementById('resultCard').style.display='none';
+  document.getElementById('etitle').textContent=m==='sku'?'SELECT A SKU':'ENTER A BIN ADDRESS';
+  document.getElementById('edesc').textContent=m==='sku'?'Filter by velocity (FAST/MEDIUM/SLOW) or BOM family, then search.':'Type a full bin address (e.g. 05-14-C2) or stack number (e.g. 05-14). Aisles 07-08 are S04 small bins.';
+  i.focus();
+}
+
+// Velocity filter
+document.getElementById('velRow').addEventListener('click',e=>{
+  const p=e.target.closest('.pill');if(!p)return;
+  document.querySelectorAll('#velRow .pill').forEach(x=>x.classList.remove('active'));
+  p.classList.add('active');curVel=p.dataset.vel;renderList();
+});
+
+// Family filter
+document.getElementById('filterRow').addEventListener('click',e=>{
+  const p=e.target.closest('.pill');if(!p)return;
+  document.querySelectorAll('#filterRow .pill').forEach(x=>x.classList.remove('active'));
+  p.classList.add('active');curFilter=p.dataset.filter;renderList();
+});
+
+const inp=document.getElementById('searchInput');
+inp.addEventListener('input',()=>{
+  const q=inp.value.trim().toUpperCase();
+  if(searchMode==='sku'){if(skuIdx[q])selSku=q;renderList();}
+  else renderBinLookup(q);
+});
+
+function getFiltered(){
+  const q=inp.value.trim().toUpperCase();
+  return SKU_DATA_LIVE.filter(d=>{
+    const mf=curFilter==='all'||d.family_id===curFilter;
+    const mv=curVel==='all'||velLabel(d)===curVel;
+    const mq=!q||q.length<2||d.sku.includes(q)||d.desc.toUpperCase().includes(q)||d.bin.includes(q);
+    return mf&&mv&&mq;
+  });
+}
+
+function renderList(){
+  if(searchMode!=='sku')return;
+  const results=getFiltered();
+  document.getElementById('rmeta').innerHTML='<strong>'+results.length+'</strong> of '+SKU_DATA_LIVE.length+' SKUs';
+  const list=document.getElementById('skuList');
+  if(!results.length){list.innerHTML='<div class="nores">No matches.</div>';return;}
+  list.innerHTML=results.map(d=>{
+    const vl=velLabel(d),vc=velColor(d),vbg=velBg(d);
+    const isDep=d.status==='DEPLETED';
+    return '<div class="sitem'+(selSku===d.sku?' sel':'')+(isDep?' dep':'')+'" data-sku="'+d.sku+'">'
+      +'<div class="cdot" style="background:'+FAM_COLOR[d.family_id]+'"></div>'
+      +'<div class="sinfo"><div class="scode">'+d.sku+'</div><div class="sdesc">'+d.desc+'</div></div>'
+      +'<div class="sright"><div class="sbin">'+d.bin+'</div>'
+      +'<span class="badge v-'+vl+'">'+vl+'</span>'
+      +(isDep?'<span class="dep-tag">DEPLETED</span>':'')
+      +'</div></div>';
+  }).join('');
+  list.onclick=e=>{const i=e.target.closest('.sitem');if(i)selectSku(i.dataset.sku);};
+}
+
+function selectSku(sku){selSku=sku;renderList();renderDetail(skuIdx[sku]);hiliteMapBay(skuIdx[sku]);}
+
+function getAllBins(bayKey){
+  const parts=bayKey.split('-'),a=parseInt(parts[0]);
+  const lvls=AISLE_LEVELS[String(a)]||['A','B','C','D','E'];
+  const pos=AISLE_POS[a]||[1,2];
+  const bins=[];
+  for(const lv of lvls)for(const p of pos)bins.push(parts[0]+'-'+parts[1]+'-'+lv+p);
+  return bins;
+}
+function occLabel(bin){const o=occData[bin];if(!o)return '? UNK';return o.empty?'\u25cb EMP':'\u25cf OCC';}
+function occCls(bin,isCur){if(isCur)return 'bbc cur';const o=occData[bin];if(!o)return 'bbc';return o.empty?'bbc emp':'bbc occ';}
+
+function renderBinLookup(q){
+  const list=document.getElementById('skuList'),meta=document.getElementById('rmeta');
+  if(!q||q.length<4){list.innerHTML='';meta.innerHTML='';document.getElementById('emptyState').style.display='flex';document.getElementById('resultCard').style.display='none';return;}
+  const fullRe=/^(\d{2})-(\d{2})-([A-G][123])$/,bayRe=/^(\d{2})-(\d{2})$/;
+  let bayKey=null,specBin=null;
+  if(fullRe.test(q)){const m=q.match(fullRe);bayKey=m[1]+'-'+m[2];specBin=q;}
+  else if(bayRe.test(q)){bayKey=q;}
+  if(!bayKey){list.innerHTML='<div class="nores">Type a bin e.g. <strong>05-14-C2</strong> or stack e.g. <strong>05-14</strong></div>';meta.innerHTML='';document.getElementById('emptyState').style.display='flex';document.getElementById('resultCard').style.display='none';return;}
+  const aisleNum=parseInt(bayKey.split('-')[0]),allBins=getAllBins(bayKey);
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('resultCard').style.display='block';
+  if(isS04(aisleNum)){
+    meta.innerHTML='<strong>'+allBins.length+'</strong> independent bins in stack '+bayKey+' (S04)';
+    let h='<div class="blr"><div class="blr-lbl" style="color:rgba(234,179,8,.8)">S04 SMALL BIN &mdash; '+(specBin?'INDIVIDUAL BIN':'STACK LOOKUP')+'</div>'
+      +'<div class="blr-bin" style="color:rgba(234,179,8,.9)">'+(specBin||bayKey)+'</div>'
+      +'<div class="blr-sub">Aisle '+bayKey.split('-')[0]+' &middot; Stack '+bayKey.split('-')[1]+' &middot; Each bin independently assigned</div>';
+    if(!specBin)h+='<div style="margin-top:10px;font-size:11px;color:var(--tx3)">Type full bin address e.g. <strong style="color:var(--tx2)">'+bayKey+'-A1</strong></div>';
+    else{const o=occData[specBin],empty=o?o.empty:null;const ol=empty===false?'\u25cf OCCUPIED':empty===true?'\u25cb EMPTY':'? UNKNOWN';const oc=empty===false?'var(--ok)':empty===true?'var(--tx3)':'var(--wn)';h+='<div style="color:'+oc+';margin-top:10px;font-size:14px;font-family:var(--cond);font-weight:700">'+ol+'</div>';}
+    h+='<div style="margin-top:12px"><div style="font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.12em;color:rgba(234,179,8,.7);text-transform:uppercase;margin-bottom:6px">BINS IN STACK '+bayKey+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:4px">';
+    allBins.forEach(b=>{h+='<div class="'+occCls(b,b===specBin)+'" style="'+(b===specBin?'':'border-color:rgba(234,179,8,.25)')+'" onclick="inp.value=\''+b+'\';renderBinLookup(\''+b+'\')">'+'<div class="bbc-a">'+b+'</div><div class="bbc-s">'+occLabel(b)+'</div></div>';});
+    h+='</div></div></div>';
+    document.getElementById('resultCard').innerHTML=h;list.innerHTML='';return;
+  }
+  const skuId=BAY_SKU_MAP[bayKey]||baySkuIdx[bayKey];
+  meta.innerHTML='<strong>'+allBins.length+'</strong> bins in stack '+bayKey;
+  if(!skuId){
+    let h='<div class="blr"><div class="blr-lbl">STACK LOOKUP</div><div class="blr-bin">'+(specBin||bayKey)+'</div><div class="blr-sub">Stack '+bayKey+' &middot; '+allBins.length+' positions</div><div style="color:var(--tx3);margin-top:12px;font-size:13px;font-family:var(--cond);font-weight:700">&#8856; UNASSIGNED</div>';
+    h+='<div style="margin-top:12px"><div style="font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.12em;color:var(--tx3);text-transform:uppercase;margin-bottom:6px">ALL POSITIONS &rarr; UNASSIGNED</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:4px">';
+    allBins.forEach(b=>{h+='<div class="'+occCls(b,b===specBin)+'" onclick="inp.value=\''+b+'\';renderBinLookup(\''+b+'\')">'+'<div class="bbc-a">'+b+'</div><div class="bbc-s">'+occLabel(b)+'</div></div>';});
+    h+='</div></div></div>';
+    document.getElementById('resultCard').innerHTML=h;return;
+  }
+  const d=skuIdx[skuId];if(!d)return;
+  const vl=velLabel(d),vc=velColor(d);
+  let h='<div class="blr"><div class="blr-lbl">STACK LOOKUP &mdash; SLOTTED SKU</div><div class="blr-bin">'+(specBin||bayKey)+'</div>'
+    +'<div class="blr-sub">Stack '+bayKey+' &middot; '+allBins.length+' positions &middot; All positions &rarr; same SKU</div>'
+    +'<div style="color:'+FAM_COLOR[d.family_id]+';margin-top:10px;font-family:var(--mono);font-size:18px">'+d.sku+' <span class="badge v-'+vl+'">'+vl+'</span>'+(d.status==='DEPLETED'?'<span class="dep-tag">DEPLETED</span>':'')+'</div>'
+    +'<div style="font-size:12px;color:var(--tx2);margin-top:3px">'+d.desc+'</div>'
+    +'<div style="margin-top:12px"><div style="font-family:var(--cond);font-weight:700;font-size:9px;letter-spacing:.12em;color:var(--tx3);text-transform:uppercase;margin-bottom:6px">ALL POSITIONS IN STACK '+bayKey+' &rarr; SAME SKU</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:4px">';
+  allBins.forEach(b=>{h+='<div class="'+occCls(b,b===specBin)+'" onclick="inp.value=\''+b+'\';renderBinLookup(\''+b+'\')">'+'<div class="bbc-a">'+b+'</div><div class="bbc-s">'+occLabel(b)+'</div></div>';});
+  h+='</div></div><div style="margin-top:12px;display:flex;gap:8px">'
+    +'<button class="abtn" onclick="setMode(\'sku\');inp.value=\''+d.sku+'\';renderList();selectSku(\''+d.sku+'\')">&#8594; FULL DETAIL</button>'
+        +'</div></div>';
+  document.getElementById('resultCard').innerHTML=h;list.innerHTML='';hiliteMapBay(d);
+}
+
+
+// ── OVERFLOW LOGIC ────────────────────────────────────────────
+// Returns {status, overflowBin, overflowStack} for a given SKU
+// status: 'available' | 'full' | 'unknown' (no occ data)
+function checkOverflow(d) {
+  const bayKey = d.aisle_num.toString().padStart(2,'0') + '-' + d.bay.toString().padStart(2,'0');
+  const allBins = getAllBins(bayKey);
+
+  // If no occupancy data loaded at all, return unknown
+  if(Object.keys(occData).length === 0) return {status:'unknown'};
+
+  // Check if primary stack has any empty bins
+  const primaryEmpty = allBins.some(b => occData[b] && occData[b].empty);
+  const primaryKnown = allBins.some(b => occData[b] !== undefined);
+  if(!primaryKnown) return {status:'unknown'};
+  if(primaryEmpty) return {status:'available'};
+
+  // Primary stack is full — scan forward in same aisle for next available stack
+  const aisle = d.aisle_num;
+  const aisleStacks = AISLE_BAYS[String(aisle)] || [];
+
+  for(const stack of aisleStacks) {
+    if(stack === d.bay) continue; // skip primary
+    const bk = aisle.toString().padStart(2,'0') + '-' + stack.toString().padStart(2,'0');
+    // Only overflow to stacks that belong to the same SKU OR are unassigned
+    const stackSku = BAY_SKU_MAP[bk] || baySkuIdx[bk];
+    if(stackSku && stackSku !== d.sku) continue; // different SKU — skip
+    const stackBins = getAllBins(bk);
+    const hasEmpty = stackBins.some(b => occData[b] && occData[b].empty);
+    if(hasEmpty) {
+      // Find lowest empty bin in overflow stack (A level first for putaway)
+      const emptyBin = stackBins.find(b => occData[b] && occData[b].empty) || (bk + '-A1');
+      return {status:'full', overflowBin: emptyBin, overflowStack: bk};
+    }
+  }
+  // No overflow found in aisle
+  return {status:'full', overflowBin: null, overflowStack: null};
+}
+
+function renderDetail(d){
+  if(!d)return;
+  const vl=velLabel(d),vc=velColor(d),vbg=velBg(d);
+  const members=famMap[d.family_id]||[];
+  const bayKey=d.aisle_num.toString().padStart(2,'0')+'-'+d.bay.toString().padStart(2,'0');
+  const allBins=getAllBins(bayKey);
+  const qColor=d.qty_on_hand===0?'var(--dn)':d.qty_on_hand<10?'var(--wn)':'var(--ok)';
+  const s04bay=isS04(d.aisle_num);
+  const isDep=d.status==='DEPLETED';
+  let banner=isDep?'<div class="depbanner">&#9888; DEPLETED &mdash; BIN RESERVED, AWAITING REPLENISHMENT &middot; QTY ON HAND: 0</div>':'';
+
+  // Bay section
+  let bayHtml='';
+  if(s04bay){
+    bayHtml='<div class="baysec" style="margin-bottom:12px;border-color:rgba(234,179,8,.3)"><div class="bayhdr" style="border-color:rgba(234,179,8,.2)"><div class="baytitle" style="color:rgba(234,179,8,.8)">S04 &mdash; STACK '+bayKey+' (INDIVIDUAL BINS)</div><div style="font-family:var(--mono);font-size:10px;color:rgba(234,179,8,.6)">'+allBins.length+' bins</div></div>'
+      +'<div style="padding:8px 12px 4px;font-size:10px;color:var(--tx3)">Each bin independently assigned. This SKU: <strong style="color:rgba(234,179,8,.8);font-family:var(--mono)">'+d.bin+'</strong> only.</div>'
+      +'<div class="baygrid">';
+    allBins.forEach(b=>{
+      const isCur=b===d.bin,cls=occCls(b,isCur);
+      const st=isCur?'<span style="color:rgba(234,179,8,.9)">&#9668; THIS BIN</span>':occLabel(b);
+      bayHtml+='<div class="'+cls+'" style="'+(isCur?'':'border-color:rgba(234,179,8,.2)')+'" onclick="setMode(\'bin\');inp.value=\''+b+'\';renderBinLookup(\''+b+'\')">'+'<div class="bbc-a">'+b+'</div><div class="bbc-s">'+st+'</div></div>';
+    });
+    bayHtml+='</div></div>';
+  } else {
+    bayHtml='<div class="baysec" style="margin-bottom:12px"><div class="bayhdr"><div class="baytitle">ALL POSITIONS IN STACK '+bayKey+' &rarr; '+d.sku+'</div><div style="font-family:var(--mono);font-size:10px;color:var(--tx3)">'+allBins.length+' bins</div></div><div class="baygrid">';
+    allBins.forEach(b=>{
+      bayHtml+='<div class="'+occCls(b,b===d.bin)+'" onclick="setMode(\'bin\');inp.value=\''+b+'\';renderBinLookup(\''+b+'\')">'+'<div class="bbc-a">'+b+'</div><div class="bbc-s">'+occLabel(b)+'</div></div>';
+    });
+    bayHtml+='</div></div>';
+  }
+
+  // Check overflow status
+  const ovf = checkOverflow(d);
+  let overflowHtml = '';
+  if(ovf.status === 'available') {
+    overflowHtml = '<div style="font-size:11px;color:var(--ok);padding:6px 10px;background:rgba(0,230,118,.08);border-radius:3px;border-left:3px solid var(--ok);margin-bottom:12px">'
+      + '<strong>&#10003; PRIMARY STACK AVAILABLE</strong> &mdash; Empty bins confirmed in stack '
+      + d.bay.toString().padStart(2,'0') + '. Putaway to assigned bin.</div>';
+  } else if(ovf.status === 'full' && ovf.overflowBin) {
+    const ovfParts = ovf.overflowBin.split('-');
+    overflowHtml = '<div class="overflow-card">'
+      + '<div class="overflow-lbl">PRIMARY STACK FULL &mdash; USE OVERFLOW BIN</div>'
+      + '<div class="overflow-addr">' + ovf.overflowBin + '</div>'
+      + '<div class="overflow-sub">Aisle ' + ovfParts[0] + ' &middot; Stack ' + ovfParts[1] + ' &middot; Next available in same aisle</div>'
+      + '<div class="overflow-reason">The assigned stack <strong>' + d.bay.toString().padStart(2,'0') + '</strong> is at capacity. '
+      + 'Enter <strong>' + ovf.overflowBin + '</strong> as your putaway destination in EWM.</div>'
+      + '</div>';
+  } else if(ovf.status === 'full' && !ovf.overflowBin) {
+    overflowHtml = '<div class="overflow-card">'
+      + '<div class="overflow-lbl">AISLE FULL &mdash; NO OVERFLOW AVAILABLE</div>'
+      + '<div class="overflow-addr" style="font-size:18px;color:var(--dn)">CONTACT SUPERVISOR</div>'
+      + '<div class="overflow-reason">All stacks in Aisle ' + d.aisle_num.toString().padStart(2,'0')
+      + ' are at capacity. A supervisor must authorize overflow to a different aisle.</div>'
+      + '</div>';
+  } else {
+    overflowHtml = '<div class="no-occ-note">&#9432; Upload a Storage and Bin report to check live stack availability and see overflow recommendations.</div>';
+  }
+
+  document.getElementById('emptyState').style.display='none';
+  const card=document.getElementById('resultCard');
+  card.style.display='block';
+  card.innerHTML=
+    '<div class="abar">'
+        +'<button class="abtn" id="copyBtn" onclick="copyClip(\''+d.bin+'\',\'copyBtn\',\'&#9783; COPY BIN\')">&#9783; COPY BIN</button>'
+    +'</div>'
+    +banner
+    +overflowHtml
+    +'<div class="bhero" style="--fc:'+vc+(isDep?';border-color:rgba(255,82,82,.35)':'')+'">'
+    +'<button class="bhcopy" id="heroCopy" onclick="copyClip(\''+d.bin+'\',\'heroCopy\',\'COPY BIN\')">COPY BIN</button>'
+    +'<div class="bhlbl">'+(ovf.status==='full'&&ovf.overflowBin?'ORIGINAL ASSIGNMENT (FULL)':ovf.status==='available'?'<span style="color:var(--ok)">&#10003; EWM DESTINATION BIN</span>':'EWM DESTINATION BIN')+'</div>'
+    +'<div class="bhaddr'+(isDep?' dep':'')+'">'+d.bin+'</div>'
+    +'<div class="bhbrk">AISLE <span>'+d.aisle_num.toString().padStart(2,'0')+'</span> &middot; STACK <span>'+d.bay.toString().padStart(2,'0')+'</span> &middot; LEVEL <span>'+d.level+'</span> &middot; POS <span>1</span></div>'
+    +'<div class="bhbdg" style="background:'+vbg+';color:'+vc+';border:1.5px solid '+vc+'44">'+vl+' &mdash; '+d.aisle+'</div>'
+    +'</div>'
+    +'<div class="dgrid">'
+    +'<div class="dc w"><div class="dclbl">SKU / Material</div><div class="dcval mn" style="font-size:15px;color:'+FAM_COLOR[d.family_id]+'">'+d.sku
+    +' <span class="badge v-'+vl+'" style="vertical-align:middle">'+vl+'</span>'
+    +(isDep?'<span class="dep-tag" style="vertical-align:middle">DEPLETED</span>':'')
+    +'</div></div>'
+    +'<div class="dc w"><div class="dclbl">Description</div><div class="dcval">'+d.desc+'</div></div>'
+    +'<div class="dc"><div class="dclbl">BOM Family</div><div class="dcval" style="color:'+FAM_COLOR[d.family_id]+'">'+d.family_name+'</div><div style="font-size:9px;color:var(--tx3);margin-top:2px">'+d.family_subtitle+'</div></div>'
+    +'<div class="dc"><div class="dclbl">Qty On Hand</div><div class="qrow"><span class="qnum" style="color:'+qColor+'">'+d.qty_on_hand.toLocaleString()+'</span><span class="qlbl">units</span></div></div>'
+    +'<div class="dc"><div class="dclbl">Velocity Score</div><div class="dcval" style="color:'+vc+'">'+d.velocity.toLocaleString()+' lines</div><div style="font-size:9px;color:var(--tx3);margin-top:2px">'+d.freq+' unique Pull IDs</div></div>'
+    +'<div class="dc"><div class="dclbl">Stack &middot; Level &middot; Pos</div><div class="dcval mn">'+d.bay.toString().padStart(2,'0')+' &middot; '+d.level+' &middot; 1</div></div>'
+    +'</div>'
+    +bayHtml
+    +'<div class="fsec">'
+    +'<div class="fshdr"><div class="fstitle" style="color:'+FAM_COLOR[d.family_id]+'">&#9638; '+d.family_name+'</div><div class="fcnt">'+members.length+' SKUs</div></div>'
+    +members.map(m=>{
+      const mvl=velLabel(m),mvc=velColor(m);
+      return '<div class="fmem'+(m.sku===d.sku?' cur':'')+(m.status==='DEPLETED'?' dep':'')+'" onclick="selectSku(\''+m.sku+'\')">'
+        +'<div class="fmsku">'+m.sku+'</div>'
+        +'<div class="fmdesc">'+m.desc+'</div>'
+        +(m.sku===d.sku?'<div class="yh">&#9668; HERE</div>':'')
+        +'<span class="badge v-'+mvl+'" style="font-size:7px;flex-shrink:0">'+mvl+'</span>'
+        +(m.status==='DEPLETED'?'<span class="dep-tag" style="flex-shrink:0">DEP</span>':'')
+        +'<div class="fmbin">'+m.bin+'</div></div>';
+    }).join('')
+    +'</div>';
+  document.getElementById('detailPanel').scrollTop=0;
+}
+
+function copyClip(text,btnId,resetLbl){
+  navigator.clipboard.writeText(text).then(()=>{
+    const b=document.getElementById(btnId);if(!b)return;
+    b.classList.add('cp');b.textContent='\u2713 COPIED';
+    setTimeout(()=>{b.classList.remove('cp');b.innerHTML=resetLbl;},1500);
+  });
+}
+
+
+
+
+
+// ── BROWSER PRINT ─────────────────────────────────────────────
+
+
+
+// ── HEAT MAP ──
+const VEL_LEG=[
+  {c:'rgba(0,230,118,.7)',n:'FAST (Zone A)'},
+  {c:'rgba(0,212,255,.6)',n:'MEDIUM (Zone B)'},
+  {c:'rgba(255,171,0,.5)',n:'SLOW (Zone C)'},
+  {c:'rgba(217,119,6,.5)',n:'CONSUMABLE'},
+  {c:'rgba(234,179,8,.18)',n:'S04 Small Bin'},
+  {c:'transparent',n:'Future (14\u201334)',b:'1px dashed #3a5068'},
+];
+const BOM_LEG=[
+  {c:'#3B82F6',n:'Fam A'},{c:'#10B981',n:'Fam B'},{c:'#F59E0B',n:'Fam C'},
+  {c:'#8B5CF6',n:'Fam D'},{c:'#EC4899',n:'Fam E'},{c:'#06B6D4',n:'Fam F'},
+  {c:'#F97316',n:'Fam G'},{c:'#EF4444',n:'Fam H'},{c:'#6B7280',n:'Standalone'},
+  {c:'#374151',n:'Slow Mover'},{c:'#92400E',n:'Consumables'},
+  {c:'rgba(234,179,8,.18)',n:'S04 Small Bin'},
+  {c:'transparent',n:'Future',b:'1px dashed #3a5068'},
+];
+const OCC_LEG=[
+  {c:'rgba(0,230,118,.7)',n:'Occupied'},{c:'rgba(255,171,0,.5)',n:'Partial'},
+  {c:'var(--sf2)',n:'Empty/Unknown'},{c:'rgba(234,179,8,.18)',n:'S04'},
+  {c:'transparent',n:'Future',b:'1px dashed #3a5068'},
+];
+
+const VEL_MAP_COLORS={FAST:'rgba(0,230,118,.65)',MEDIUM:'rgba(0,212,255,.55)',SLOW:'rgba(255,171,0,.45)',CONSUMABLE:'rgba(217,119,6,.45)'};
+
+function getBayColor(a,b){
+  const bk=a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0');
+  const sku=BAY_SKU_MAP[bk]||baySkuIdx[bk];
+  if(!sku)return null;
+  const d=skuIdx[sku];if(!d)return null;
+  if(mapView==='vel') return VEL_MAP_COLORS[velLabel(d)]||'rgba(255,171,0,.35)';
+  if(mapView==='bom') return (FAM_COLOR[d.family_id]||'#6B7280')+'cc';
+  if(mapView==='occ'){
+    const bins=getAllBins(bk);
+    const occ=bins.filter(bn=>occData[bn]&&!occData[bn].empty).length;
+    if(occ===0)return 'rgba(100,100,100,.2)';
+    if(occ===bins.length)return 'rgba(0,230,118,.65)';
+    return 'rgba(255,171,0,.5)';
+  }
+  return null;
+}
+
+function setMapView(v){
+  mapView=v;
+  ['vVEL','vBOM','vOCC'].forEach(id=>document.getElementById(id).classList.remove('active'));
+  document.getElementById(v==='vel'?'vVEL':v==='bom'?'vBOM':'vOCC').classList.add('active');
+  const leg=v==='vel'?VEL_LEG:v==='bom'?BOM_LEG:OCC_LEG;
+  document.getElementById('legwrap').innerHTML=leg.map(l=>'<div class="legitem"><div class="legdot" style="background:'+l.c+';border:'+(l.b||'1px solid rgba(255,255,255,.15)')+'"></div>'+l.n+'</div>').join('');
+  refreshMapColors();
+}
+
+function refreshMapColors(){
+  document.querySelectorAll('.bc[data-a]').forEach(cell=>{
+    const a=parseInt(cell.dataset.a),b=parseInt(cell.dataset.b);
+    if(isS04(a)||a>=14)return;
+    const bk=a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0');
+    const sku=BAY_SKU_MAP[bk]||baySkuIdx[bk];
+    if(!sku){cell.className='bc bc-empty';cell.style.background='';cell.style.borderColor='';return;}
+    const color=getBayColor(a,b);
+    if(color){cell.style.background=color;cell.style.borderColor='';}
+  });
+}
+
+function buildMap(){
+  if(mapBuilt){refreshMapColors();return;}
+  mapBuilt=true;
+  setMapView('vel');
+  const wrap=document.getElementById('aisleswrap');
+
+  for(let a=1;a<=34;a++){
+    const fut=a>=14, s04=isS04(a);
+
+    // Zone spacers
+    if(a===7){wrap.appendChild(mkSpacer('S04'));}
+    if(a===9){wrap.appendChild(mkSpacer(''));}
+    if(a===14){wrap.appendChild(mkSpacer('FUTURE'));}
+
+    // Aisle unit container
+    const unit=document.createElement('div');
+    unit.className='aisle-unit'+(fut?' future':'');
+
+    // Aisle label
+    const lbl=document.createElement('div');
+    lbl.className='aislelbl';
+    lbl.textContent=a.toString().padStart(2,'0');
+    if(s04) lbl.style.color='rgba(234,179,8,.8)';
+    if(fut) lbl.style.color='#3a5068';
+    unit.appendChild(lbl);
+
+    // Two face columns + travel lane
+    const faces=document.createElement('div');
+    faces.className='aisle-faces';
+
+    const bays=AISLE_BAYS[String(a)]||[];
+    // Aisle 01 is one-sided (even stacks only) — show as single right-face column
+    const oneSided=(a===1);
+    const oddBays=oneSided?[]:bays.filter(b=>b%2!==0);
+    const evenBays=bays.filter(b=>b%2===0);
+    const rowCount=Math.max(oddBays.length,evenBays.length)||14;
+
+    // Left face = odd stacks (empty placeholder for aisle 01)
+    const leftCol=document.createElement('div');
+    leftCol.className='face-col';
+    if(oneSided){
+      // Ghost column so aisle 01 still shows its label centered
+      const ghost=document.createElement('div');
+      ghost.style.cssText='width:18px;height:'+(rowCount*14)+'px;opacity:0;';
+      leftCol.appendChild(ghost);
+    } else {
+      oddBays.forEach(b=>leftCol.appendChild(mkCell(a,b,fut,s04)));
+    }
+    faces.appendChild(leftCol);
+
+    // Travel lane
+    const lane=document.createElement('div');
+    lane.className='travel-lane';
+    lane.style.height=(rowCount*14)+'px';
+    faces.appendChild(lane);
+
+    // Right face = even stacks
+    const rightCol=document.createElement('div');
+    rightCol.className='face-col';
+    evenBays.forEach(b=>rightCol.appendChild(mkCell(a,b,fut,s04)));
+    faces.appendChild(rightCol);
+
+    unit.appendChild(faces);
+    wrap.appendChild(unit);
+  }
+}
+
+function mkSpacer(label){
+  const sp=document.createElement('div');
+  sp.className='spacer';
+  sp.textContent=label;
+  return sp;
+}
+
+function mkCell(a,b,fut,s04){
+  const cell=document.createElement('div');
+  cell.className='bc';
+  cell.dataset.a=a; cell.dataset.b=b;
+
+  if(fut){
+    cell.classList.add('bc-future');
+    cell.title='Aisle '+a.toString().padStart(2,'0')+' — Future expansion';
+    return cell;
+  }
+
+  if(s04){
+    cell.classList.add('bc-s04');
+    cell.addEventListener('mouseenter',ev=>showTip(ev,a,b,true));
+    cell.addEventListener('mouseleave',hideTip);
+    return cell;
+  }
+
+  // Standard aisle
+  const bk=a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0');
+  const sku=BAY_SKU_MAP[bk]||baySkuIdx[bk];
+  if(sku){
+    const color=getBayColor(a,b);
+    if(color) cell.style.background=color;
+    cell.addEventListener('mouseenter',ev=>showTip(ev,a,b,false));
+    cell.addEventListener('mouseleave',hideTip);
+    cell.addEventListener('click',ev=>{ev.stopPropagation();openPop(a,b,cell);});
+    cell.addEventListener('dblclick',()=>{
+      closePop();
+      switchTab('lookup');
+      setTimeout(()=>{setMode('sku');selectSku(sku);renderList();},40);
+    });
+  } else {
+    cell.classList.add('bc-empty');
+  }
+  return cell;
+}
+
+
+function openPop(a,b,cell){
+  const bk=a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0');
+  const sku=BAY_SKU_MAP[bk]||baySkuIdx[bk];
+  if(!sku)return;
+  const d=skuIdx[sku];if(!d)return;
+  const vl=velLabel(d),vc=velColor(d);
+  document.getElementById('popSku').textContent=d.sku;
+  document.getElementById('popSku').style.color=vc;
+  document.getElementById('popBin').textContent='Pick face: '+d.bin;
+  document.getElementById('popDesc').textContent=d.desc;
+  document.getElementById('popBadges').innerHTML=
+    '<span class="badge v-'+vl+'">'+vl+'</span>'
+    +(d.status==='DEPLETED'?'<span class="dep-tag">DEPLETED</span>':'')
+    +'<span style="font-family:var(--mono);font-size:10px;color:var(--tx3)">QOH: '+d.qty_on_hand.toLocaleString()+'</span>';
+  const pop=document.getElementById('mapPop');
+  const rect=cell.getBoundingClientRect();
+  pop.style.left=Math.min(rect.right+6, window.innerWidth-290)+'px';
+  pop.style.top=Math.max(rect.top-20, 60)+'px';
+  pop.classList.add('show');
+  document.getElementById('mapTip').classList.remove('show');
+}
+
+function closePop(){
+  document.getElementById('mapPop').classList.remove('show');
+}
+
+document.addEventListener('click',e=>{
+  const pop=document.getElementById('mapPop');
+  if(pop.classList.contains('show')&&!pop.contains(e.target)&&!e.target.dataset.a){
+    closePop();
+  }
+});
+
+function hiliteMapBay(d){
+  document.querySelectorAll('.bc.selbc').forEach(c=>c.classList.remove('selbc'));
+  const cell=document.querySelector('.bc[data-a="'+d.aisle_num+'"][data-b="'+d.bay+'"]');
+  if(cell){cell.classList.add('selbc');cell.scrollIntoView({block:'nearest',inline:'center'});}
+}
+
+function showTip(ev,a,b,s04only){
+  if(s04only){
+    const tip=document.getElementById('mapTip');
+    tip.innerHTML='<div class="tip-sku" style="color:rgba(234,179,8,.9)">S04 SMALL BIN SHELVING</div>'
+      +'<div class="tip-bin">Aisle '+a.toString().padStart(2,'0')+' · Stack '+b.toString().padStart(2,'0')+'</div>'
+      +'<div class="tip-desc">7 levels (A–G) × 3 positions · Each bin independently assigned</div>';
+    tip.classList.add('show');moveTip(ev);
+    return;
+  }
+  const bk=a.toString().padStart(2,'0')+'-'+b.toString().padStart(2,'0');
+  const sku=BAY_SKU_MAP[bk]||baySkuIdx[bk];if(!sku)return;
+  const d=skuIdx[sku];if(!d)return;
+  const vl=velLabel(d),vc=velColor(d);
+  const bins=getAllBins(bk);
+  const occ=occData[bins[0]]?(bins.filter(bn=>occData[bn]&&!occData[bn].empty).length+'/'+bins.length+' occ'):'occ unknown';
+  const tip=document.getElementById('mapTip');
+  tip.innerHTML='<div class="tip-sku">'+d.sku+'</div><div class="tip-bin">'+d.bin+'</div><div class="tip-desc">'+d.desc.substring(0,36)+'</div><div class="tip-st"><span class="badge v-'+vl+'">'+vl+'</span> &middot; '+occ+'</div>';
+  tip.classList.add('show');moveTip(ev);
+}
+function hideTip(){document.getElementById('mapTip').classList.remove('show');}
+function moveTip(e){const t=document.getElementById('mapTip');t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY-10)+'px';}
+document.addEventListener('mousemove',e=>{const t=document.getElementById('mapTip');if(t.classList.contains('show'))moveTip(e);});
+
+// ── UPLOADS ──
+function onDragOver(e,t){e.preventDefault();document.getElementById('drop-'+t).classList.add('drag');}
+function onDragLeave(t){document.getElementById('drop-'+t).classList.remove('drag');}
+function onDrop(e,t){e.preventDefault();onDragLeave(t);processFile(e.dataTransfer.files[0],t);}
+function onFileSelect(e,t){processFile(e.target.files[0],t);}
+function setUpStat(t,msg,cls){const el=document.getElementById('upstat-'+t);el.textContent=msg;el.className='upstat '+cls;}
+function ts(){return new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
+
+function processFile(file,type){
+  if(!file)return;setUpStat(type,'Reading...','loading');
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{const wb=XLSX.read(e.target.result,{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      if(type==='stock')processStock(rows,file.name);
+      else if(type==='velocity')processVelocity(rows,file.name);
+      else processOccupancy(rows,file.name);
+    }catch(err){setUpStat(type,'\u2715 '+err.message,'err');}
+  };reader.readAsArrayBuffer(file);
+}
+
+function processStock(rows,fname){
+  const qtyMap={};
+  rows.forEach(r=>{const sku=(r['Product']||'').toString().trim();const qty=parseFloat(r['Quantity'])||0;if(!sku)return;qtyMap[sku]=(qtyMap[sku]||0)+qty;});
+  let updated=0,depleted=0,restored=0;
+  SKU_DATA_LIVE.forEach(d=>{
+    if(qtyMap[d.sku]!==undefined){
+      const nq=Math.round(qtyMap[d.sku]);if(d.qty_on_hand!==nq)updated++;
+      const wasDep=d.status==='DEPLETED';d.qty_on_hand=nq;
+      if(nq===0&&d.status!=='DEPLETED'){d.status='DEPLETED';depleted++;}
+      if(nq>0&&wasDep){d.status='ACTIVE';restored++;}
+    }
+  });
+  rebuildIdx();renderList();refreshMapColors();
+  setUpStat('stock','\u2713 Loaded '+Object.keys(qtyMap).length+' SKUs','ok');
+  document.getElementById('upstats-stock').innerHTML='<div class="upstats"><div class="upst"><div class="upst-n">'+Object.keys(qtyMap).length+'</div><div class="upst-l">SKUs</div></div><div class="upst"><div class="upst-n">'+updated+'</div><div class="upst-l">Updated</div></div><div class="upst"><div class="upst-n" style="color:var(--dn)">'+depleted+'</div><div class="upst-l">Depleted</div></div><div class="upst"><div class="upst-n" style="color:var(--ok)">'+restored+'</div><div class="upst-l">Restored</div></div></div>';
+  document.getElementById('upts-stock').textContent='Updated: '+ts();
+  document.getElementById('card-stock').classList.add('done');
+}
+
+function processVelocity(rows,fname){
+  // Recalculate abc_class from new outbound data
+  const docLineCounts={};
+  const docSeen={};
+  rows.forEach(r=>{const doc=(r['Document']||'').toString().trim();if(doc)docSeen[doc]=(docSeen[doc]||0)+1;});
+  const skuVel={},skuFreq={};
+  rows.forEach(r=>{
+    const sku=(r['Product']||'').toString().trim();
+    const doc=(r['Document']||'').toString().trim();
+    if(!sku||!doc)return;
+    skuVel[sku]=(skuVel[sku]||0)+(docSeen[doc]||1);
+    if(!skuFreq[sku])skuFreq[sku]=new Set();
+    skuFreq[sku].add(doc);
+  });
+  // Recalculate ABC thresholds
+  const vels=Object.values(skuVel).sort((a,b)=>b-a);
+  const n=vels.length;
+  const aT=vels[Math.floor(n*0.20)]||0;
+  const bT=vels[Math.floor(n*0.50)]||0;
+  let updated=0;
+  SKU_DATA_LIVE.forEach(d=>{
+    if(skuVel[d.sku]!==undefined){
+      const v=skuVel[d.sku];
+      const newAbc=d.family_id==='CONS'?'CONS':v>=aT?'A':v>=bT?'B':'C';
+      if(d.abc_class!==newAbc)updated++;
+      d.abc_class=newAbc;d.velocity=v;d.freq=(skuFreq[d.sku]||new Set()).size;
+    }
+  });
+  rebuildIdx();renderList();refreshMapColors();
+  setUpStat('velocity','\u2713 Recalculated ABC for '+rows.length+' rows','ok');
+  document.getElementById('upstats-velocity').innerHTML='<div class="upstats"><div class="upst"><div class="upst-n">'+rows.length+'</div><div class="upst-l">Rows</div></div><div class="upst"><div class="upst-n">'+Object.keys(skuVel).length+'</div><div class="upst-l">Active SKUs</div></div><div class="upst"><div class="upst-n">'+updated+'</div><div class="upst-l">Reclassified</div></div></div>';
+  document.getElementById('upts-velocity').textContent='Updated: '+ts();
+  document.getElementById('card-velocity').classList.add('done');
+}
+
+function processOccupancy(rows,fname){
+  occData={};let occupied=0,empty=0;
+  rows.forEach(r=>{
+    const bin=(r['Storage Bin']||'').toString().trim();if(!bin||bin.length<5)return;
+    const isEmpty=(r['Empty Storage Bin']||'').toString().trim().toUpperCase()==='X';
+    occData[bin]={empty:isEmpty};if(isEmpty)empty++;else occupied++;
+  });
+  if(selSku&&skuIdx[selSku])renderDetail(skuIdx[selSku]);
+  refreshMapColors();
+  setUpStat('occupancy','\u2713 Loaded '+rows.length+' bins','ok');
+  document.getElementById('upstats-occupancy').innerHTML='<div class="upstats"><div class="upst"><div class="upst-n">'+rows.length+'</div><div class="upst-l">Bins</div></div><div class="upst"><div class="upst-n" style="color:var(--ok)">'+occupied+'</div><div class="upst-l">Occupied</div></div><div class="upst"><div class="upst-n" style="color:var(--tx3)">'+empty+'</div><div class="upst-l">Empty</div></div></div>';
+  document.getElementById('upts-occupancy').textContent='Updated: '+ts();
+  document.getElementById('card-occupancy').classList.add('done');
+}
+
+renderList();
+</script>
+
+</body>
+</html>
